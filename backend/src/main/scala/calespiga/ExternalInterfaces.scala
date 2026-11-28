@@ -4,9 +4,11 @@ import calespiga.config.MqttConfig
 import calespiga.config.OpenHabConfig
 import calespiga.config.StatePersistenceConfig
 import calespiga.config.SunnyBoyConfig
+import calespiga.config.VictronMqttConfig
 import calespiga.model.State
 import calespiga.mqtt.Consumer
 import calespiga.mqtt.Producer
+import calespiga.mqtt.victron.VictronMqttConsumer
 import calespiga.openhab.APIClient
 import calespiga.persistence.StatePersistence
 import calespiga.power.PowerDataSource.PowerProductionOnRequestProvider
@@ -27,6 +29,11 @@ trait ExternalInterfaces {
       config: MqttConfig,
       healthCheck: HealthStatusManager.HealthComponentManager
   ): ResourceIO[Producer]
+
+  def victronMqttConsumer(
+      config: VictronMqttConfig,
+      healthCheck: HealthStatusManager.HealthComponentManager
+  ): ResourceIO[VictronMqttConsumer]
 
   def apiClient(
       config: OpenHabConfig,
@@ -59,6 +66,12 @@ object DefaultExternalInterfaces extends ExternalInterfaces {
       healthCheck: HealthStatusManager.HealthComponentManager
   ): ResourceIO[Producer] =
     Producer(config, healthCheck)
+
+  override def victronMqttConsumer(
+      config: VictronMqttConfig,
+      healthCheck: HealthStatusManager.HealthComponentManager
+  ): ResourceIO[VictronMqttConsumer] =
+    VictronMqttConsumer(config, healthCheck)
 
   override def apiClient(
       config: OpenHabConfig,

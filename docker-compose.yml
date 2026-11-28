@@ -29,6 +29,7 @@ services:
 
     environment:
       - JAVA_OPTS=-Xmx256m -Xms256m -XX:+UseG1GC -XX:+UseContainerSupport
+      - VICTRON_MQTT_TLS_CERTIFICATE_PATH=/app/certs/victron.crt
 
     env_file:
       - .env
@@ -38,6 +39,7 @@ services:
       - ./data:/app/data # Application data (state.json only)
       - ./logs:/app/logs # Application logs
       - /etc/localtime:/etc/localtime:ro # Sync timezone with host
+      - ${VICTRON_MQTT_TLS_CERTIFICATE_PATH}:/app/certs/victron.crt:ro
 
     # Network configuration
     network_mode: host # Use host networking for easier MQTT/OpenHAB access

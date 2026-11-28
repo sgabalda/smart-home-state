@@ -13,6 +13,7 @@ import calespiga.model.State
 import calespiga.mqtt.ActionToMqttProducer
 import calespiga.mqtt.InputTopicsManager
 import calespiga.mqtt.MqttToEventInputProcessor
+import calespiga.mqtt.victron.VictronMqttConsumer
 import calespiga.persistence.StatePersistence
 import calespiga.power.PowerDataSource
 import calespiga.processor.StateProcessor
@@ -60,6 +61,12 @@ object AppResources {
         inputTopicsManager.inputTopics,
         healthStatusManager.componentHealthManager(
           HealthStatusManager.Component.MqttConsumer
+        )
+      )
+      victronMqttConsumer <- externalInterfaces.victronMqttConsumer(
+        appConfig.victronMqttConfig,
+        healthStatusManager.componentHealthManager(
+          HealthStatusManager.Component.VictronMqttConsumer
         )
       )
       mqttInputProcessor = MqttToEventInputProcessor(
@@ -116,6 +123,7 @@ object AppResources {
         userInterfaceManager,
         powerSource,
         tariffSource,
+        victronMqttConsumer,
         feedbackQueue,
         errorManager
       )
@@ -135,6 +143,7 @@ object AppResources {
       userInterfaceManager: UserInterfaceManager,
       powerDataSource: PowerDataSource,
       gridTariffSource: GridTariffSource,
+      victronMqttConsumer: VictronMqttConsumer,
       feedbackQueue: Queue[IO, FeedbackEventData],
       errorManager: ErrorManager
   ): Stream[IO, Event] = {
@@ -163,6 +172,9 @@ object AppResources {
           Stream
             .fromQueueUnterminated(feedbackQueue)
             .map(Right(_))
+        )
+        .merge(
+          victronMqttConsumer.startConsumer().map(Right(_))
         ))
       .evalMapFilter {
         case Left(value) =>
@@ -175,6 +187,7 @@ object AppResources {
         case Right(value) =>
           IO.realTimeInstant.map(instant => Some(Event(instant, value)))
       }
+
   }
 
 }

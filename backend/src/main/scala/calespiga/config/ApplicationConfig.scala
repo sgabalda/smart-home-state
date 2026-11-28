@@ -7,6 +7,7 @@ final case class ApplicationConfig(
     system: SystemConfig,
     httpServerConfig: HttpServerConfig,
     mqttConfig: MqttConfig,
+    victronMqttConfig: VictronMqttConfig,
     uiConfig: UIConfig,
     powerProduction: PowerProductionConfig,
     statePersistenceConfig: StatePersistenceConfig,
@@ -29,6 +30,19 @@ final case class MqttConfig(
     keepAlive: Int,
     cleanSession: Boolean,
     traceMessages: Boolean
+) derives ConfigReader
+
+final case class VictronMqttConfig(
+    enabled: Boolean,
+    host: String,
+    port: Int,
+    portalId: String,
+    topics: String,
+    clientId: String,
+    keepAlive: Int,
+    username: String,
+    password: String,
+    tlsCertificatePath: String
 ) derives ConfigReader
 
 final case class OpenHabConfig(

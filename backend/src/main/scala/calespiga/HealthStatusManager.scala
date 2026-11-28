@@ -38,6 +38,7 @@ object HealthStatusManager {
   enum Component {
     case MqttConsumer
     case MqttProducer
+    case VictronMqttConsumer
     case OpenHabRestClient
     case OpenHabWebsocketClient
     case StatePersistence

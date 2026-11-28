@@ -39,6 +39,8 @@ docker compose pull
 docker compose up -d --remove-orphans
 ```
 
+The Victron GX MQTT connection is always enabled and separate from the mqtt broker to communcate with the microcontrollers. Set `VICTRON_MQTT_HOST`, `VICTRON_PORTAL_ID`, `VICTRON_MQTT_USERNAME`, `VICTRON_MQTT_PASSWORD`, and `VICTRON_MQTT_TLS_CERTIFICATE_PATH` to the host path of a readable `.crt` certificate; Docker mounts it read-only at `/app/certs/victron.crt` and sets the container variable to that path. The same host path works when running the application outside Docker. Configure the GX MQTT broker to require authentication. TLS continues to trust system certificates and additionally pins this GX certificate; certificate changes require updating the file and restarting the backend. The connection publishes the GX keepalive every 30 seconds.
+
 Release deployment is automatic: Watchtower checks for updated image tags every five minutes. To pin or roll back both services, set `SHS_VERSION` to the same published release tag, then run `docker compose pull && docker compose up -d`. Set it back to `stable` to resume automatic deployments.
 
 The frontend is served on port 8888; Nginx proxies `/api` to the backend on port 8081. The backend and frontend use host networking to preserve the backend's existing access to MQTT/OpenHAB and allow that localhost proxy. Forward router port 80 to the Raspberry Pi's port 8888 to access the UI over HTTP. Configure HTTPS and Let's Encrypt before exposing it publicly; HTTPS termination is not included yet.

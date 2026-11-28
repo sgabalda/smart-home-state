@@ -203,7 +203,9 @@ class CarChargerEnergyProcessorSuite extends FunSuite {
 
     assertEquals(
       actions,
-      Set[Action](Action.SetUIItemValue(config.energyTodayItem, "0.0"))
+      Set[Action](
+        Action.SetUIItemValue(config.energyTodayItem, f"${0f}%.1f")
+      )
     )
     assertEquals(newState, expectedState)
   }
