@@ -15,6 +15,13 @@ trait VictronMessagesConverter {
 object VictronMessagesConverter {
 
   private case class ValuePayload(value: Float)
+  private case class BatteryPayload(
+      soc: Float,
+      temperature: Float,
+      power: Float,
+      voltage: Float
+  )
+  private case class BatteriesPayload(value: List[BatteryPayload])
 
   private final case class Impl(
       topicDecoders: Map[String, String => Either[Throwable, VictronEventData]]
@@ -37,12 +44,32 @@ object VictronMessagesConverter {
   def apply(config: VictronMqttConfig): VictronMessagesConverter = {
     val gridPowerTopic =
       config.gridConsumedPowerTopic.replace("{portalId}", config.portalId)
+    val batteriesTopic =
+      config.batteriesTopic.replace("{portalId}", config.portalId)
     Impl(
       Map(
         gridPowerTopic -> ((rawJson: String) =>
           decode[ValuePayload](rawJson)
             .map(payload =>
               Event.Victron.GridPowerReported(payload.value): VictronEventData
+            )
+        ),
+        batteriesTopic -> ((rawJson: String) =>
+          decode[BatteriesPayload](rawJson)
+            .flatMap(payload =>
+              payload.value.headOption.toRight(
+                new IllegalArgumentException(
+                  "Victron batteries payload contains no battery"
+                )
+              )
+            )
+            .map(battery =>
+              Event.Victron.BatteriesGlobalStatus(
+                soc = battery.soc,
+                temperature = battery.temperature,
+                power = battery.power,
+                voltage = battery.voltage
+              ): VictronEventData
             )
         )
       )

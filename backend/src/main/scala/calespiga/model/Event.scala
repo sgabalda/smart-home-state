@@ -245,6 +245,12 @@ object Event {
   object Victron {
     sealed trait VictronEventData extends EventData
     case class GridPowerReported(watts: Float) extends VictronEventData
+    case class BatteriesGlobalStatus(
+        soc: Float,
+        temperature: Float,
+        power: Float,
+        voltage: Float
+    ) extends VictronEventData
   }
 
   object CarCharger {
