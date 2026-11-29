@@ -52,6 +52,8 @@ object VictronMessagesConverter {
       config.gridConsumedPowerTopic.replace("{portalId}", config.portalId)
     val homeConsumptionPowerTopic =
       config.homeConsumptionPowerTopic.replace("{portalId}", config.portalId)
+    val sunnyBoyProducedPowerTopic =
+      config.sunnyBoyProducedPowerTopic.replace("{portalId}", config.portalId)
     val batteriesTopic =
       config.batteriesTopic.replace("{portalId}", config.portalId)
     Impl(
@@ -61,6 +63,9 @@ object VictronMessagesConverter {
         ),
         homeConsumptionPowerTopic -> powerDecoder(
           Event.Victron.HomeConsumptionPower.apply
+        ),
+        sunnyBoyProducedPowerTopic -> powerDecoder(
+          Event.Victron.SunnyBoyProducedPower.apply
         ),
         batteriesTopic -> ((rawJson: String) =>
           decode[BatteriesPayload](rawJson)

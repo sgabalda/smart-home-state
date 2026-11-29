@@ -38,6 +38,7 @@ final case class VictronMqttConfig(
     portalId: String,
     gridConsumedPowerTopic: String,
     homeConsumptionPowerTopic: String,
+    sunnyBoyProducedPowerTopic: String,
     batteriesTopic: String,
     clientId: String,
     keepAlive: Int,

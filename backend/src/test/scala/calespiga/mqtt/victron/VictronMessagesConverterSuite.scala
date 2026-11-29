@@ -14,6 +14,7 @@ class VictronMessagesConverterSuite extends FunSuite {
     gridConsumedPowerTopic = "N/{portalId}/system/0/Ac/Grid/L1/Power",
     homeConsumptionPowerTopic =
       "N/{portalId}/system/0/Ac/ConsumptionOnOutput/L1/Power",
+    sunnyBoyProducedPowerTopic = "N/{portalId}/pvinverter/20/Ac/Power",
     batteriesTopic = "N/{portalId}/system/0/Batteries",
     clientId = "test-client",
     keepAlive = 30,
@@ -48,6 +49,18 @@ class VictronMessagesConverterSuite extends FunSuite {
     )
   }
 
+  test("decodes Sunny Boy produced power messages") {
+    val message = VictronMqttMessage(
+      "N/portal-123/pvinverter/20/Ac/Power",
+      """{"value":523}"""
+    )
+
+    assertEquals(
+      converter.convert(message),
+      Right(Event.Victron.SunnyBoyProducedPower(523f))
+    )
+  }
+
   test("decodes batteries global status messages") {
     val message = VictronMqttMessage(
       "N/portal-123/system/0/Batteries",
@@ -73,6 +86,7 @@ class VictronMessagesConverterSuite extends FunSuite {
       Set(
         "N/portal-123/system/0/Ac/Grid/L1/Power",
         "N/portal-123/system/0/Ac/ConsumptionOnOutput/L1/Power",
+        "N/portal-123/pvinverter/20/Ac/Power",
         "N/portal-123/system/0/Batteries"
       )
     )
