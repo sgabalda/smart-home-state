@@ -33,11 +33,10 @@ final case class MqttConfig(
 ) derives ConfigReader
 
 final case class VictronMqttConfig(
-    enabled: Boolean,
     host: String,
     port: Int,
     portalId: String,
-    topics: String,
+    gridConsumedPowerTopic: String,
     clientId: String,
     keepAlive: Int,
     username: String,

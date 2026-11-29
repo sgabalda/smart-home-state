@@ -242,6 +242,11 @@ object Event {
     case class GridTariffChanged(tariff: GridTariff) extends GridData
   }
 
+  object Victron {
+    sealed trait VictronEventData extends EventData
+    case class GridPowerReported(watts: Float) extends VictronEventData
+  }
+
   object CarCharger {
     sealed trait CarChargerData extends EventData
 

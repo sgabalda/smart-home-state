@@ -32,6 +32,7 @@ trait ExternalInterfaces {
 
   def victronMqttConsumer(
       config: VictronMqttConfig,
+      topics: Set[String],
       healthCheck: HealthStatusManager.HealthComponentManager
   ): ResourceIO[VictronMqttConsumer]
 
@@ -69,9 +70,10 @@ object DefaultExternalInterfaces extends ExternalInterfaces {
 
   override def victronMqttConsumer(
       config: VictronMqttConfig,
+      topics: Set[String],
       healthCheck: HealthStatusManager.HealthComponentManager
   ): ResourceIO[VictronMqttConsumer] =
-    VictronMqttConsumer(config, healthCheck)
+    VictronMqttConsumer(config, topics, healthCheck)
 
   override def apiClient(
       config: OpenHabConfig,

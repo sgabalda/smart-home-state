@@ -117,6 +117,14 @@ object PowerAvailableProcessor {
             .setTo(Some(powerConsumed)),
           homeConsumptionUIActions(powerConsumed)
         )
+      case Event.Victron.GridPowerReported(powerFromNetwork)
+          if powerFromNetwork.isFinite =>
+        (
+          state
+            .modify(_.powerManagement.powerFromNetwork)
+            .setTo(Some(powerFromNetwork)),
+          networkPowerUIActions(powerFromNetwork)
+        )
       case PowerProductionReadingError =>
         state.powerManagement.production.lastError match
           case Some(errorHappened)
