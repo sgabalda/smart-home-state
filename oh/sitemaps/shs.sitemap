@@ -1,4 +1,84 @@
-sitemap shs label="Ca l'espiga SHS" {
+sitemap default label="Ca l'espiga" {
+
+    Text item=PotenciaTitle label="Potencia" icon="solar_panel"
+    {
+        Frame label="Fotovoltaica" {
+            Text item=PotenciaDisponibleSHS icon="energy" label="Potència disponible: [%.0f W]"
+            Text item=PotenciaGeneradaSHS icon="light" label="Potència generada: [%.0f W]"
+            Text item=PotenciaRebutjadaSHS icon="smoke" label="Potència rebutjada: [%.0f W]"
+            Text item=PotenciaDinamicaFVSHS icon="power" label="Potència dinàmica FV: [%.0f W]"    
+            Text item=PotenciaEstatLecturesSHS icon="receiver" label="Estat lectures FV: [%s]"  
+        }
+        Frame label="Consum" {
+            Text item=PotenciaConsumCasaSHS icon="power" label="Consum casa: [%.0f W]"
+            Text item=PotenciaConsumCasaEnergiaAvuiSHS icon="energy" label="Energia consumida casa avui: [%.3f kWh]"
+            Text item=PotenciaXarxaSHS icon="electric_tower" label="Xarxa (+ consumida / - injectada): [%.0f W]"
+            Text item=PotenciaDinamicaFVSHS icon="power" label="Potència dinàmica FV: [%.0f W]"
+        }
+        Frame label="Prioritat P. dinàmica" {
+            Setpoint item=CalentadorPrioritatConsumSHS icon="heater_display" label="Prioritat calentador [%d]" minValue=1 maxValue=3 step=1
+            Setpoint item=EstufaInfrarrojosPrioritatConsumSHS icon="radiator" label="Prioritat estufa infrarrojos [%d]" minValue=1 maxValue=3 step=1
+            Setpoint item=CarChargerPrioritatConsumSHS icon="electric_car" label="Prioritat carregador VE [%d]" minValue=1 maxValue=3 step=1
+        }
+        
+    }
+
+    Text item=CalentadorStatusSHS label="Calentador" icon="heater_display"
+    {
+        Frame label="Calentador" {
+            
+            Selection item=CalentadorSetSHS icon="thermostat_heater" mappings=["off"="Off", "500"="500W", "1000"="1000W", "2000"="2000W", "automatic"="Automàtic"]
+            Text item=CalentadorStatusSHS icon="water_heater" label="Estat Pot.: [%d W]" 
+            Text item=CalentadorTemperaturaSHS icon="temperature" label="Temperatura: [%.1f °C]"
+            Setpoint item=CalentadorTemperaturaObjectiuSHS icon="temperature" label="Temperatura objectiu [%.1f °C]" minValue=0 maxValue=75 step=1
+
+
+            Text item=CalentadorCalentSHS icon="calentador_termostat" label="Estat termostat: [%s]" 
+            Text item=CalentadorUltimaVegadaCalentSHS icon="time" label="Ultim cop calent: [%s]" 
+            
+            Text item=CalentadorEnergiaAvuiSHS icon="energy" label="Energia avui: [%,d Wh]" 
+
+            Text item=CalentadorSincronitzacioSHS icon="time" label="Sincronitzacio [%s]"
+            Text item=CalentadorMicroControladorEstatSHS icon="receiver" label="Estat micro calent. [%s]"
+        }
+    }
+
+    Text label="Reg i aigua" icon="wassertank"
+    {
+        Frame label="Reg de l'hort SHS" {
+            Setpoint item=RegarHortDuradaManualSHS label="Durada reg manual [%d min]" minValue=1 maxValue=60 step=1
+            Switch item=RegarHortIniciarSHS label="Iniciar reg manual"
+            Switch item=RegarHortProgramacioSHS label="Programar reg automàtic"
+            Setpoint item=RegarHortDuradaProgramadaSHS label="Durada reg programat [%d min]" minValue=1 maxValue=60 step=1
+            Setpoint item=RegarHortIntervalProgramatSHS label="Interval reg programat [%d h]" minValue=1 maxValue=72 step=1
+            Setpoint item=RegarHortHoraIniciSHS label="Hora inici [%d h]" minValue=0 maxValue=23 step=1
+            Text item=RegarHortUltimRegSHS label="Últim reg: [%s]"
+        }
+        Frame label="Bassa SHS" {
+            Selection item=BassaCirculacioModeSHS label="Mode circulació" mappings=["depuradora"="Depuradora", "diposit"="Transvassament"]
+            Text item=BassaCirculacioStatusSHS label="Estat circulació: [%s]"
+            Setpoint item=BassaCirculacioHoraIniciSHS label="Hora inici depuradora [%d h]" minValue=0 maxValue=23 step=1
+            Setpoint item=BassaCirculacioHoraFiSHS label="Hora fi depuradora [%d h]" minValue=0 maxValue=23 step=1
+            Setpoint item=BassaCirculacioCadenciaSHS label="Cadència depuradora [%d %%]" minValue=10 maxValue=100 step=10
+            Text item=BassaCirculacioProgramacioSHS label="Programació depuradora: [%s]"
+            Text item=BassaCirculacioSincronitzacioSHS label="Sincronització circulació: [%s]"
+            Text item=BassaRegStatusSHS label="Estat bomba: [%s]"
+            Text item=BassaRegBombaSincronitzacioSHS label="Sincronització bomba: [%s]"
+            Text item=BassaMicroControladorEstatSHS label="Microcontrolador: [%s]"
+            Text item=BassaPercentatgeSHS label="Percentatge: [%.1f %%]"
+            Text item=BassaLitresSHS label="Litres: [%.1f L]"
+            Text item=BassaAlcadaSHS label="Alçada: [%.1f]"
+        }
+        Frame label="Aigua grisa SHS" {
+            Selection item=BassaAiguaGrisaModeSHS mappings=["on"="On", "off"="Off", "horari"="Horari"]
+            Setpoint item=BassaAiguaGrisaHoraIniciSHS label="Hora inici [%d h]" minValue=0 maxValue=23 step=1
+            Setpoint item=BassaAiguaGrisaHoraFiSHS label="Hora fi [%d h]" minValue=0 maxValue=23 step=1
+            Text item=BassaAiguaGrisaStatusSHS label="Estat bomba: [%s]"
+            Text item=BassaAiguaGrisaProgramacioSHS label="Programació: [%s]"
+            Text item=BassaAiguaGrisaSincronitzacioSHS label="Sincronització: [%s]"
+            Text item=BassaAiguaGrisaMicroControladorEstatSHS label="Microcontrolador: [%s]"
+        }
+    }
 
     Text item=TemperaturesTitle label="Temperatures" icon="temperature_cold"
     {
@@ -6,6 +86,7 @@ sitemap shs label="Ca l'espiga SHS" {
             Text item=ElectronicaTemperaturaSHS label="T. arm. electronica: [%.1f]" icon="temperature"
             Text item=BateriesTemperaturaSHS label="T. arm. bateries: [%.1f]" icon="temperature"
             Text item=ExteriorArmarisTemperaturaSHS label="T. fora: [%.1f]" icon="temperature"
+
             Setpoint item=TemperaturaObjectiuSHS icon="dial_heater" label="T. objectiu [%.1f]" minValue=5 maxValue=35 step=1
         }
         Frame label="Ventiladors" {
@@ -21,32 +102,24 @@ sitemap shs label="Ca l'espiga SHS" {
             Text item=TemperaturesMicroControladorEstat icon="receiver" label="Estat micro vent. [%s]"
             
         }
-
-        //TODO migrate the grafana panel
     }
-
-    Text item=CalentadorTitle label="Calentador" icon="heater_display"
+    Text item=CarChargerChargingStatusSHS label="Carregador cotxe" icon="electric_car"
     {
-        Frame label="Calentador" {
-            
-            Selection item=CalentadorSetSHS icon="thermostat_heater" mappings=["off"="Off", "500"="500W", "1000"="1000W", "2000"="2000W", "automatic"="Automàtic"]
-            Text item=CalentadorStatusSHS icon="water_heater" label="Estat Pot.: [%s W]" 
-            Text item=CalentadorTemperaturaSHS icon="temperature" label="Temperatura: [%.1f °C]"
-            Setpoint item=CalentadorTemperaturaObjectiuSHS icon="temperature" label="Temperatura objectiu [%.1f °C]" minValue=0 maxValue=75 step=1
-
-            Text item=CalentadorCalentSHS icon="calentador_termostat" label="Estat termostat: [%s]" 
-            Text item=CalentadorUltimaVegadaCalentSHS icon="time" label="Ultim cop calent: [%s]" 
-            
-            Text item=CalentadorEnergiaAvuiSHS icon="energy" label="Energia avui: [%,d Wh]" 
-
-            Text item=CalentadorSincronitzacioSHS icon="time" label="Sincronitzacio [%s]"
-            Text item=CalentadorMicroControladorEstatSHS icon="receiver" label="Estat micro calent. [%s]"
+        Frame label="Cotxe" {
+            Selection item=CarChargerSetSHS icon="switch" mappings=["off"="Off","on"="On","automatic_fv"="Automàtic FV","automatic_grid"="Automàtic xarxa"]
+            Selection item=CarChargerMaxGridTariffSHS icon="energy" label="Màxima tarifa xarxa: [%s]" mappings=["vall"="Vall","pla + vall"="Pla + Vall","all tariffs"="Totes"]
+            Text item=CarChargerStatusSHS icon="switch" label="Estat: [%s]"
+            Text item=CarChargerSincronitzacioSHS icon="time" label="Sincronitzacio [%s]"
+            Text item=CarChargerMicroControladorEstatSHS icon="network" label="Estat microcontrolador: [%s]"
+            Text item=CarChargerChargingStatusSHS icon="indicator" label="Connexió: [%s]"
+            Text item=CarChargerPowerSHS icon="humidity" label="Potència: [%.0f W]"
+            Text item=CarChargerEnergiaAvuiSHS icon="energy" label="Energia carregada avui: [%,d Wh]"
         }
-
-        //TODO migrate the grafana panel
+        Frame{
+            Webview height=14 url="http://calespiga.ddns.net:3000/d/euckLcRRz/cotxe?orgId=1"
+        }
     }
-
-    Text item=EstufaInfrarrojosTitle label="Estufa infrarrojos" icon="radiator"
+    Text item=EstufaInfrarrojosStatusSHS label="Estufes" icon="radiator"
     {
         Frame label="Estufa infrarrojos" {
             
@@ -61,67 +134,8 @@ sitemap shs label="Ca l'espiga SHS" {
             Text item=EstufaInfrarrojosProgramatApagamentSHS icon="time" label="Apagada programada: [%s]"
             Text item=EstufaInfrarrojosMicroControladorEstatSHS icon="receiver" label="Estat micro est. [%s]"
         }
-
-        //TODO migrate the grafana panel
     }
-
-    Text item=AiguaGrisaTitle label="Aigua" icon="water"
-    {
-        Frame label="Aigua grisa" {
-            Selection item=BassaAiguaGrisaModeSHS mappings=["on"="On", "off"="Off", "horari"="Horari"]
-            Setpoint item=BassaAiguaGrisaHoraIniciSHS label="Hora inici [%d h]" minValue=0 maxValue=23 step=1
-            Setpoint item=BassaAiguaGrisaHoraFiSHS label="Hora fi [%d h]" minValue=0 maxValue=23 step=1
-            Text item=BassaAiguaGrisaStatusSHS label="Estat bomba: [%s]"
-            Text item=BassaAiguaGrisaProgramacioSHS label="Programació: [%s]"
-            Text item=BassaAiguaGrisaSincronitzacioSHS label="Sincronització: [%s]"
-            Text item=BassaAiguaGrisaMicroControladorEstatSHS label="Microcontrolador: [%s]"
-        }
-
-        Frame label="Bassa" {
-            Selection item=BassaCirculacioModeSHS label="Mode circulació" mappings=["depuradora"="Depuradora", "diposit"="Transvassament"]
-            Text item=BassaCirculacioStatusSHS label="Estat circulació: [%s]"
-            Setpoint item=BassaCirculacioHoraIniciSHS label="Hora inici depuradora [%d h]" minValue=0 maxValue=23 step=1
-            Setpoint item=BassaCirculacioHoraFiSHS label="Hora fi depuradora [%d h]" minValue=0 maxValue=23 step=1
-            Setpoint item=BassaCirculacioCadenciaSHS label="Cadència depuradora [%d %%]" minValue=10 maxValue=100 step=10
-            Text item=BassaCirculacioProgramacioSHS label="Programació depuradora: [%s]"
-            Text item=BassaCirculacioSincronitzacioSHS label="Sincronització circulació: [%s]"
-            Text item=BassaRegStatusSHS label="Estat bomba: [%s]"
-            Text item=BassaRegBombaSincronitzacioSHS label="Sincronització bomba: [%s]"
-            Text item=BassaMicroControladorEstatSHS label="Microcontrolador: [%s]"
-            Text item=BassaPercentatgeSHS label="Percentatge: [%.1f %%]"
-            Text item=BassaLitresSHS label="Litres: [%.1f L]"
-            Text item=BassaAlcadaSHS label="Alçada: [%.1f]"
-        }
-
-        Frame label="Reg del jardí" {
-            Setpoint item=RegarHortDuradaManualSHS label="Durada reg manual [%d min]" minValue=1 maxValue=60 step=1
-            Switch item=RegarHortIniciarSHS label="Iniciar reg manual"
-            Switch item=RegarHortProgramacioSHS label="Programar reg automàtic"
-            Setpoint item=RegarHortDuradaProgramadaSHS label="Durada reg programat [%d min]" minValue=1 maxValue=60 step=1
-            Setpoint item=RegarHortIntervalProgramatSHS label="Interval reg programat [%d h]" minValue=1 maxValue=72 step=1
-            Setpoint item=RegarHortHoraIniciSHS label="Hora inici [%d h]" minValue=0 maxValue=23 step=1
-            Text item=RegarHortUltimRegSHS label="Últim reg: [%s]"
-        }
-    }
-
-    Text item=PotenciaTitle label="Potència" icon="solar_panel"
-    {
-        Frame label="Potència" {
-            Text item=PotenciaConsumCasaSHS icon="power" label="Consum casa: [%.0f W]"
-            Text item=PotenciaXarxaSHS icon="electric_tower" label="Xarxa (+ consumida / - injectada): [%.0f W]"
-            Text item=PotenciaConsumCasaEnergiaAvuiSHS icon="energy" label="Energia consumida casa avui: [%.3f kWh]"
-            Text item=PotenciaRebutjadaSHS icon="power" label="Potència rebutjada: [%.0f W]"
-            Text item=PotenciaDinamicaFVSHS icon="power" label="Potència dinàmica FV: [%.0f W]"
-        }
-        Frame label="Dispositius" {
-            Setpoint item=CalentadorPrioritatConsumSHS icon="heater_display" label="Prioritat calentador [%d]" minValue=1 maxValue=3 step=1
-            Setpoint item=EstufaInfrarrojosPrioritatConsumSHS icon="radiator" label="Prioritat estufa infrarrojos [%d]" minValue=1 maxValue=3 step=1
-            Setpoint item=CarChargerPrioritatConsumSHS icon="electric_car" label="Prioritat carregador VE [%d]" minValue=1 maxValue=3 step=1
-        }
-
-    }
-
-    Text item=XarxaTitle label="Xarxa" icon="electric_tower"
+    Text label="Xarxa" icon="electric_tower"
     {
         Frame label="Xarxa" {
             Text item=XarxaTarifaSHS icon="price" label="Tarifa: [%s]"
@@ -133,28 +147,6 @@ sitemap shs label="Ca l'espiga SHS" {
             Text item=XarxaEnergiaInjectadaVallAvuiSHS icon="energy" label="Injecció vall avui: [%.3f kWh]"
             Text item=XarxaEnergiaInjectadaPlaAvuiSHS icon="energy" label="Injecció pla avui: [%.3f kWh]"
             Text item=XarxaEnergiaInjectadaPicAvuiSHS icon="energy" label="Injecció pic avui: [%.3f kWh]"
-        }
-    }
-
-    Text item=CarChargerTitle label="Vehicle Elèctric" icon="electric_car"
-    {
-        Frame label="Carregador vehicle" {
-            Selection item=CarChargerSetSHS icon="switch" mappings=["off"="Off","on"="On","automatic_fv"="Automàtic FV","automatic_grid"="Automàtic xarxa"]
-            Selection item=CarChargerMaxGridTariffSHS icon="energy" label="Màxima tarifa xarxa: [%s]" mappings=["vall"="Vall","pla + vall"="Pla + Vall","all tariffs"="Totes"]
-            Text item=CarChargerStatusSHS icon="car" label="Estat: [%s]"
-            Text item=CarChargerSincronitzacioSHS icon="time" label="Sincronitzacio [%s]"
-            Text item=CarChargerMicroControladorEstatSHS icon="network" label="Estat microcontrolador: [%s]"
-            Text item=CarChargerChargingStatusSHS icon="indicator" label="Connexió: [%s]"
-            Text item=CarChargerPowerSHS icon="power" label="Potència: [%.0f W]"
-            Text item=CarChargerEnergiaAvuiSHS icon="energy" label="Energia carregada avui: [%,d Wh]"
-        }
-    }
-
-    Text item=SystemTitle label="Estat" icon="alert"
-    {
-        Frame label="Alarmes" {
-            Text item=TemperaturesMicroControladorEstat icon="receiver" label="Estat micro vent. [%s]"
-            Text item=CalentadorMicroControladorEstatSHS icon="receiver" label="Estat micro calent. [%s]"
         }
     }
 }
