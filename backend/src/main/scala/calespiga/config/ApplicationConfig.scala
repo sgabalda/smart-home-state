@@ -116,6 +116,7 @@ final case class PowerProcessorConfig(
 
 final case class PowerEnergyTodayConfig(
     homeConsumptionItem: String,
+    maxHomeConsumptionReadingGap: FiniteDuration,
     gridConsumedItem: String,
     gridInjectedItem: String,
     gridConsumedVallItem: String,

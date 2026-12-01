@@ -10,11 +10,13 @@ import com.softwaremill.quicklens.*
 import java.time.Instant
 import java.time.ZoneId
 import munit.FunSuite
+import scala.concurrent.duration.*
 
 class PowerEnergyTodayProcessorSuite extends FunSuite {
 
   private val config = PowerEnergyTodayConfig(
     homeConsumptionItem = "homeEnergy",
+    maxHomeConsumptionReadingGap = 3.hours,
     gridConsumedItem = "gridConsumed",
     gridInjectedItem = "gridInjected",
     gridConsumedVallItem = "gridConsumedVall",
@@ -36,12 +38,8 @@ class PowerEnergyTodayProcessorSuite extends FunSuite {
   ): (State, Set[Action]) =
     processor.process(state, event, Instant.parse(timestamp))
 
-  private def gridPower(power: Float): Event.Power.PowerStatusReported =
-    Event.Power.PowerStatusReported(
-      production = None,
-      homeConsumption = 0f,
-      powerFromNetwork = power
-    )
+  private def gridPower(power: Float): Event.Victron.GridPowerReported =
+    Event.Victron.GridPowerReported(power)
 
   private def tariffChanged(
       state: State,
@@ -54,15 +52,17 @@ class PowerEnergyTodayProcessorSuite extends FunSuite {
       timestamp
     )
 
-  test("daily home energy uses cumulative meter readings and publishes kWh") {
+  test(
+    "daily home energy integrates the previous power reading and publishes kWh"
+  ) {
     val (baselineState, baselineActions) = process(
       State(),
-      Event.Power.HomeConsumptionEnergyReported(1200f),
+      Event.Victron.HomeConsumptionPower(1200f),
       "2026-11-02T08:00:00Z"
     )
     val (state, actions) = process(
       baselineState,
-      Event.Power.HomeConsumptionEnergyReported(2450f),
+      Event.Victron.HomeConsumptionPower(2450f),
       "2026-11-02T10:00:00Z"
     )
 
@@ -71,11 +71,40 @@ class PowerEnergyTodayProcessorSuite extends FunSuite {
         Action.SetUIItemValue("homeEnergy", energyString(0f))
       )
     )
-    assertEquals(state.powerManagement.energyToday.homeConsumptionWh, 1250f)
+    assertEquals(state.powerManagement.energyToday.homeConsumptionWh, 2400f)
+    assertEquals(
+      state.powerManagement.energyToday.lastHomeConsumptionPower,
+      Some(2450f)
+    )
+    assertEquals(
+      state.powerManagement.energyToday.lastHomeConsumptionPowerUpdate,
+      Some(Instant.parse("2026-11-02T10:00:00Z"))
+    )
     assertEquals(
       actions,
-      Set[Action](Action.SetUIItemValue("homeEnergy", energyString(1.25f)))
+      Set[Action](Action.SetUIItemValue("homeEnergy", energyString(2.4f)))
     )
+  }
+
+  test("home energy caps integration across a gap in readings") {
+    val cappedProcessor = PowerEnergyTodayProcessor(
+      config.copy(maxHomeConsumptionReadingGap = 30.minutes),
+      zone
+    )
+    val (firstState, _) =
+      cappedProcessor.process(
+        State(),
+        Event.Victron.HomeConsumptionPower(1000f),
+        Instant.parse("2026-11-02T08:00:00Z")
+      )
+    val (state, _) =
+      cappedProcessor.process(
+        firstState,
+        Event.Victron.HomeConsumptionPower(1500f),
+        Instant.parse("2026-11-02T10:00:00Z")
+      )
+
+    assertEquals(state.powerManagement.energyToday.homeConsumptionWh, 500f)
   }
 
   test("grid import is split between tariff periods") {
@@ -151,25 +180,29 @@ class PowerEnergyTodayProcessorSuite extends FunSuite {
     assertEqualsDouble(energy.gridConsumedVallWh.toDouble, 2000d, 0.1d)
   }
 
-  test("a new day uses the first cumulative meter reading as its baseline") {
+  test("home energy integration across midnight only counts the new day") {
     val oldTimestamp = Instant.parse("2026-11-01T23:59:00Z")
     val previousState = State(
       powerManagement = State.PowerManagement(
         energyToday = PowerEnergyToday(
           day = Some("2026-11-01"),
           homeConsumptionWh = 3000f,
-          lastHomeMeterEnergyWh = Some(12000f),
-          lastHomeMeterUpdate = Some(oldTimestamp)
+          lastHomeConsumptionPower = Some(1000f),
+          lastHomeConsumptionPowerUpdate = Some(oldTimestamp)
         )
       )
     )
     val (state, actions) = process(
       previousState,
-      Event.Power.HomeConsumptionEnergyReported(12100f),
+      Event.Victron.HomeConsumptionPower(1000f),
       "2026-11-02T00:00:01Z"
     )
 
-    assertEquals(state.powerManagement.energyToday.homeConsumptionWh, 0f)
+    assertEqualsDouble(
+      state.powerManagement.energyToday.homeConsumptionWh.toDouble,
+      1000d / 3600d,
+      0.0001d
+    )
     assertEquals(
       actions,
       Set[Action](

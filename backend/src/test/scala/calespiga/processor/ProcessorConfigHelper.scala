@@ -157,6 +157,7 @@ object ProcessorConfigHelper {
     powerAvailable = powerAvailableProcessorConfig,
     energyToday = PowerEnergyTodayConfig(
       homeConsumptionItem = "power/homeConsumptionEnergyToday",
+      maxHomeConsumptionReadingGap = 5.minutes,
       gridConsumedItem = "power/gridConsumedToday",
       gridInjectedItem = "power/gridInjectedToday",
       gridConsumedVallItem = "power/gridConsumedVallToday",
