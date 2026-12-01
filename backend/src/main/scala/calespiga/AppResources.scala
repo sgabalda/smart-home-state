@@ -13,6 +13,8 @@ import calespiga.model.State
 import calespiga.mqtt.ActionToMqttProducer
 import calespiga.mqtt.InputTopicsManager
 import calespiga.mqtt.MqttToEventInputProcessor
+import calespiga.mqtt.victron.VictronManager
+import calespiga.mqtt.victron.VictronMessagesConverter
 import calespiga.persistence.StatePersistence
 import calespiga.power.PowerDataSource
 import calespiga.processor.StateProcessor
@@ -62,6 +64,17 @@ object AppResources {
           HealthStatusManager.Component.MqttConsumer
         )
       )
+      victronMessagesConverter =
+        VictronMessagesConverter(appConfig.victronMqttConfig)
+      victronMqttConsumer <- externalInterfaces.victronMqttConsumer(
+        appConfig.victronMqttConfig,
+        victronMessagesConverter.topics,
+        healthStatusManager.componentHealthManager(
+          HealthStatusManager.Component.VictronMqttConsumer
+        )
+      )
+      victronManager =
+        VictronManager(victronMqttConsumer, victronMessagesConverter)
       mqttInputProcessor = MqttToEventInputProcessor(
         mqttConsumer,
         inputTopicsManager.inputTopicsConversions
@@ -116,6 +129,7 @@ object AppResources {
         userInterfaceManager,
         powerSource,
         tariffSource,
+        victronManager,
         feedbackQueue,
         errorManager
       )
@@ -135,6 +149,7 @@ object AppResources {
       userInterfaceManager: UserInterfaceManager,
       powerDataSource: PowerDataSource,
       gridTariffSource: GridTariffSource,
+      victronManager: VictronManager,
       feedbackQueue: Queue[IO, FeedbackEventData],
       errorManager: ErrorManager
   ): Stream[IO, Event] = {
@@ -163,7 +178,8 @@ object AppResources {
           Stream
             .fromQueueUnterminated(feedbackQueue)
             .map(Right(_))
-        ))
+        )
+        .merge(victronManager.inputEventsStream))
       .evalMapFilter {
         case Left(value) =>
           value match
@@ -175,6 +191,7 @@ object AppResources {
         case Right(value) =>
           IO.realTimeInstant.map(instant => Some(Event(instant, value)))
       }
+
   }
 
 }

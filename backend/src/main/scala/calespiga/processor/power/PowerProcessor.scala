@@ -14,14 +14,18 @@ object PowerProcessor {
       zoneId: ZoneId,
       dynamicConsumers: Set[DynamicPowerConsumer]
   ): EffectfulProcessor =
-    PowerAvailableProcessor(config.powerAvailable, zoneId).toEffectful.andThen(
-      PowerEnergyTodayProcessor(config.energyToday, zoneId).toEffectful
-        .andThen(
-          DynamicPowerProcessor(
-            DynamicConsumerOrderer(),
-            dynamicConsumers,
-            config.dynamicPower
-          ).andThen(DynamicPowerPriorityProcessor().toEffectful)
-        )
-    )
+    ACOutFrequencyProcessor(config.acOutFrequencyItem).toEffectful
+      .andThen(
+        PowerAvailableProcessor(config.powerAvailable, zoneId).toEffectful
+      )
+      .andThen(
+        PowerEnergyTodayProcessor(config.energyToday, zoneId).toEffectful
+          .andThen(
+            DynamicPowerProcessor(
+              DynamicConsumerOrderer(),
+              dynamicConsumers,
+              config.dynamicPower
+            ).andThen(DynamicPowerPriorityProcessor().toEffectful)
+          )
+      )
 }

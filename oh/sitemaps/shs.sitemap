@@ -13,7 +13,12 @@ sitemap default label="Ca l'espiga" {
             Text item=PotenciaConsumCasaSHS icon="power" label="Consum casa: [%.0f W]"
             Text item=PotenciaConsumCasaEnergiaAvuiSHS icon="energy" label="Energia consumida casa avui: [%.3f kWh]"
             Text item=PotenciaXarxaSHS icon="electric_tower" label="Xarxa (+ consumida / - injectada): [%.0f W]"
+            Text item=PotenciaFrequenciaLiniaSHS icon="line" label="Freqüència línia AC: [%.2f Hz]"
             Text item=PotenciaDinamicaFVSHS icon="power" label="Potència dinàmica FV: [%.0f W]"
+        }
+        Frame label="Battery" {
+            Text item=BatterySocSHS label="SOC: [%.1f %%]"
+            Text item=BatteryPowerSHS label="Power: [%.0f W]"
         }
         Frame label="Prioritat P. dinàmica" {
             Setpoint item=CalentadorPrioritatConsumSHS icon="heater_display" label="Prioritat calentador [%d]" minValue=1 maxValue=3 step=1
@@ -21,6 +26,16 @@ sitemap default label="Ca l'espiga" {
             Setpoint item=CarChargerPrioritatConsumSHS icon="electric_car" label="Prioritat carregador VE [%d]" minValue=1 maxValue=3 step=1
         }
         
+    }
+
+    Text item=BatteryTitle label="Battery" icon="battery"
+    {
+        Frame label="Battery" {
+            Text item=BatterySocSHS label="SOC: [%.1f %%]"
+            Text item=BatteryTemperatureSHS label="Temperature: [%.1f °C]" icon="temperature"
+            Text item=BatteryPowerSHS label="Power: [%.0f W]" icon="energy"
+            Text item=BatteryVoltageSHS label="Voltage: [%.2f V]" icon="energy"
+        }
     }
 
     Text item=CalentadorStatusSHS label="Calentador" icon="heater_display"

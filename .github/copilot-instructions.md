@@ -42,6 +42,7 @@
 - **Single State Principle**: All device/item states are managed in a single state object, not scattered across multiple OpenHAB items.
 - **Event-Driven Processing**: Processors in `processor/` react to events from MQTT, user input, or other sources, and update the state accordingly.
 - **Integration Boundaries**: Communication with OpenHAB is isolated in the `openhab/` package. MQTT logic is isolated in `mqtt/`.
+- **External Interfaces and Resources**: Add each external integration to the `ExternalInterfaces` trait and its default implementation. Have interface methods return a typed `ResourceIO[Interface]` rather than `ResourceIO[Unit]`; acquire that resource in `AppResources` and wire the returned interface into the application streams or services.
 - **DRY**: Avoid duplication by centralizing common logic (e.g., time formatting in `ProcessorFormatter`).
 - **Testing**: Unit tests are in `src/test/scala/`. Test classes are named `*Suite.scala`.
 - **Logging**: Logs are written to `logs/application.log`.

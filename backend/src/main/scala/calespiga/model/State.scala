@@ -1,5 +1,6 @@
 package calespiga.model
 
+import calespiga.model.State.Battery
 import calespiga.model.State.CarCharger
 import calespiga.model.State.Fans
 import calespiga.model.State.GardenWatering
@@ -29,7 +30,8 @@ case class State(
     pondCirculation: PondCirculation = PondCirculation(),
     powerManagement: PowerManagement = PowerManagement(),
     grid: Grid = Grid(),
-    carCharger: CarCharger = CarCharger()
+    carCharger: CarCharger = CarCharger(),
+    battery: Battery = Battery()
 )
 
 object State {
@@ -59,6 +61,7 @@ object State {
         )
       grid <- cursor.getOrElse[Grid]("grid")(Grid())
       carCharger <- cursor.getOrElse[CarCharger]("carCharger")(CarCharger())
+      battery <- cursor.getOrElse[Battery]("battery")(Battery())
     } yield State(
       temperatures,
       fans,
@@ -71,7 +74,8 @@ object State {
       pondCirculation,
       powerManagement,
       grid,
-      carCharger
+      carCharger,
+      battery
     )
   }
 
@@ -248,6 +252,7 @@ object State {
       dynamic: DynamicPower = DynamicPower(),
       homeConsumption: Option[Float] = None,
       powerFromNetwork: Option[Float] = None,
+      acOutFrequency: Option[Float] = None,
       energyToday: PowerEnergyToday = PowerEnergyToday()
   )
   object PowerManagement {
@@ -265,6 +270,8 @@ object State {
           cursor.getOrElse[Option[Float]]("homeConsumption")(None)
         powerFromNetwork <-
           cursor.getOrElse[Option[Float]]("powerFromNetwork")(None)
+        acOutFrequency <-
+          cursor.getOrElse[Option[Float]]("acOutFrequency")(None)
         energyToday <-
           cursor.getOrElse[PowerEnergyToday]("energyToday")(
             PowerEnergyToday()
@@ -274,6 +281,7 @@ object State {
         dynamic,
         homeConsumption,
         powerFromNetwork,
+        acOutFrequency,
         energyToday
       )
     }
@@ -350,6 +358,13 @@ object State {
       accumulatedAtDayStartWh: Option[Float] = None,
       online: Option[OfflineOnlineSignal] = None,
       chargingStatus: Option[CarChargerChargingStatus] = None
+  )
+
+  case class Battery(
+      soc: Option[Float] = None,
+      temperature: Option[Float] = None,
+      power: Option[Float] = None,
+      voltage: Option[Float] = None
   )
 
 }

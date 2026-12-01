@@ -27,6 +27,8 @@ class PowerEnergyTodayProcessorSuite extends FunSuite {
   private val zone = ZoneId.of("UTC")
   private val processor = PowerEnergyTodayProcessor(config, zone)
 
+  private def energyString(value: Float): String = f"$value%.3f"
+
   private def process(
       state: State,
       event: Event.EventData,
@@ -65,12 +67,14 @@ class PowerEnergyTodayProcessorSuite extends FunSuite {
     )
 
     assert(
-      baselineActions.contains(Action.SetUIItemValue("homeEnergy", "0.000"))
+      baselineActions.contains(
+        Action.SetUIItemValue("homeEnergy", energyString(0f))
+      )
     )
     assertEquals(state.powerManagement.energyToday.homeConsumptionWh, 1250f)
     assertEquals(
       actions,
-      Set[Action](Action.SetUIItemValue("homeEnergy", "1.250"))
+      Set[Action](Action.SetUIItemValue("homeEnergy", energyString(1.25f)))
     )
   }
 
@@ -102,14 +106,14 @@ class PowerEnergyTodayProcessorSuite extends FunSuite {
     assertEquals(
       actions,
       Set[Action](
-        Action.SetUIItemValue("gridConsumed", "5.000"),
-        Action.SetUIItemValue("gridInjected", "0.000"),
-        Action.SetUIItemValue("gridConsumedVall", "2.000"),
-        Action.SetUIItemValue("gridConsumedPla", "2.000"),
-        Action.SetUIItemValue("gridConsumedPic", "1.000"),
-        Action.SetUIItemValue("gridInjectedVall", "0.000"),
-        Action.SetUIItemValue("gridInjectedPla", "0.000"),
-        Action.SetUIItemValue("gridInjectedPic", "0.000")
+        Action.SetUIItemValue("gridConsumed", energyString(5f)),
+        Action.SetUIItemValue("gridInjected", energyString(0f)),
+        Action.SetUIItemValue("gridConsumedVall", energyString(2f)),
+        Action.SetUIItemValue("gridConsumedPla", energyString(2f)),
+        Action.SetUIItemValue("gridConsumedPic", energyString(1f)),
+        Action.SetUIItemValue("gridInjectedVall", energyString(0f)),
+        Action.SetUIItemValue("gridInjectedPla", energyString(0f)),
+        Action.SetUIItemValue("gridInjectedPic", energyString(0f))
       )
     )
   }
@@ -169,15 +173,15 @@ class PowerEnergyTodayProcessorSuite extends FunSuite {
     assertEquals(
       actions,
       Set[Action](
-        Action.SetUIItemValue("homeEnergy", "0.000"),
-        Action.SetUIItemValue("gridConsumed", "0.000"),
-        Action.SetUIItemValue("gridInjected", "0.000"),
-        Action.SetUIItemValue("gridConsumedVall", "0.000"),
-        Action.SetUIItemValue("gridConsumedPla", "0.000"),
-        Action.SetUIItemValue("gridConsumedPic", "0.000"),
-        Action.SetUIItemValue("gridInjectedVall", "0.000"),
-        Action.SetUIItemValue("gridInjectedPla", "0.000"),
-        Action.SetUIItemValue("gridInjectedPic", "0.000")
+        Action.SetUIItemValue("homeEnergy", energyString(0f)),
+        Action.SetUIItemValue("gridConsumed", energyString(0f)),
+        Action.SetUIItemValue("gridInjected", energyString(0f)),
+        Action.SetUIItemValue("gridConsumedVall", energyString(0f)),
+        Action.SetUIItemValue("gridConsumedPla", energyString(0f)),
+        Action.SetUIItemValue("gridConsumedPic", energyString(0f)),
+        Action.SetUIItemValue("gridInjectedVall", energyString(0f)),
+        Action.SetUIItemValue("gridInjectedPla", energyString(0f)),
+        Action.SetUIItemValue("gridInjectedPic", energyString(0f))
       )
     )
   }

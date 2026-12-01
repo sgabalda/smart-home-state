@@ -7,6 +7,7 @@ final case class ApplicationConfig(
     system: SystemConfig,
     httpServerConfig: HttpServerConfig,
     mqttConfig: MqttConfig,
+    victronMqttConfig: VictronMqttConfig,
     uiConfig: UIConfig,
     powerProduction: PowerProductionConfig,
     statePersistenceConfig: StatePersistenceConfig,
@@ -31,6 +32,22 @@ final case class MqttConfig(
     traceMessages: Boolean
 ) derives ConfigReader
 
+final case class VictronMqttConfig(
+    host: String,
+    port: Int,
+    portalId: String,
+    gridConsumedPowerTopic: String,
+    homeConsumptionPowerTopic: String,
+    sunnyBoyProducedPowerTopic: String,
+    batteriesTopic: String,
+    acOutFrequencyTopic: String,
+    clientId: String,
+    keepAlive: Int,
+    username: String,
+    password: String,
+    tlsCertificatePath: String
+) derives ConfigReader
+
 final case class OpenHabConfig(
     host: String,
     port: Int,
@@ -50,6 +67,7 @@ final case class StatePersistenceConfig(
 ) derives ConfigReader
 
 final case class ProcessorConfig(
+    battery: BatteryConfig,
     temperatureFans: TemperatureFansConfig,
     offlineDetector: OfflineDetectorConfig,
     syncDetector: SyncDetectorConfig,
@@ -61,6 +79,13 @@ final case class ProcessorConfig(
     power: PowerProcessorConfig,
     grid: GridConfig,
     carCharger: CarChargerConfig
+) derives ConfigReader
+
+final case class BatteryConfig(
+    socItem: String,
+    temperatureItem: String,
+    powerItem: String,
+    voltageItem: String
 ) derives ConfigReader
 
 final case class CarChargerConfig(
@@ -85,7 +110,8 @@ final case class CarChargerConfig(
 final case class PowerProcessorConfig(
     powerAvailable: PowerAvailableProcessorConfig,
     energyToday: PowerEnergyTodayConfig,
-    dynamicPower: DynamicPowerProcessorConfig
+    dynamicPower: DynamicPowerProcessorConfig,
+    acOutFrequencyItem: String
 ) derives ConfigReader
 
 final case class PowerEnergyTodayConfig(
