@@ -66,6 +66,7 @@ final case class StatePersistenceConfig(
 ) derives ConfigReader
 
 final case class ProcessorConfig(
+    battery: BatteryConfig,
     temperatureFans: TemperatureFansConfig,
     offlineDetector: OfflineDetectorConfig,
     syncDetector: SyncDetectorConfig,
@@ -77,6 +78,13 @@ final case class ProcessorConfig(
     power: PowerProcessorConfig,
     grid: GridConfig,
     carCharger: CarChargerConfig
+) derives ConfigReader
+
+final case class BatteryConfig(
+    socItem: String,
+    temperatureItem: String,
+    powerItem: String,
+    voltageItem: String
 ) derives ConfigReader
 
 final case class CarChargerConfig(

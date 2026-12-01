@@ -194,6 +194,12 @@ object ProcessorConfigHelper {
   )
 
   val processorConfig: ProcessorConfig = ProcessorConfig(
+    battery = BatteryConfig(
+      socItem = "BatterySocItem",
+      temperatureItem = "BatteryTemperatureItem",
+      powerItem = "BatteryPowerItem",
+      voltageItem = "BatteryVoltageItem"
+    ),
     temperatureFans = temperatureFansConfig,
     offlineDetector = offlineDetectorConfig,
     syncDetector = syncDetectorConfig,

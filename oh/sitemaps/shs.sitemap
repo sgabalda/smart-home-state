@@ -15,12 +15,26 @@ sitemap default label="Ca l'espiga" {
             Text item=PotenciaXarxaSHS icon="electric_tower" label="Xarxa (+ consumida / - injectada): [%.0f W]"
             Text item=PotenciaDinamicaFVSHS icon="power" label="Potència dinàmica FV: [%.0f W]"
         }
+        Frame label="Battery" {
+            Text item=BatterySocSHS label="SOC: [%.1f %%]"
+            Text item=BatteryPowerSHS label="Power: [%.0f W]"
+        }
         Frame label="Prioritat P. dinàmica" {
             Setpoint item=CalentadorPrioritatConsumSHS icon="heater_display" label="Prioritat calentador [%d]" minValue=1 maxValue=3 step=1
             Setpoint item=EstufaInfrarrojosPrioritatConsumSHS icon="radiator" label="Prioritat estufa infrarrojos [%d]" minValue=1 maxValue=3 step=1
             Setpoint item=CarChargerPrioritatConsumSHS icon="electric_car" label="Prioritat carregador VE [%d]" minValue=1 maxValue=3 step=1
         }
         
+    }
+
+    Text item=BatteryTitle label="Battery" icon="battery"
+    {
+        Frame label="Battery" {
+            Text item=BatterySocSHS label="SOC: [%.1f %%]"
+            Text item=BatteryTemperatureSHS label="Temperature: [%.1f °C]" icon="temperature"
+            Text item=BatteryPowerSHS label="Power: [%.0f W]" icon="energy"
+            Text item=BatteryVoltageSHS label="Voltage: [%.2f V]" icon="energy"
+        }
     }
 
     Text item=CalentadorStatusSHS label="Calentador" icon="heater_display"

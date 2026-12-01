@@ -117,6 +117,12 @@ Number CalentadorPrioritatConsumSHS "Calentador"
 Number EstufaInfrarrojosPrioritatConsumSHS "Est. Infrarrojos"
 Number CarChargerPrioritatConsumSHS "Carregador VE"
 
+String BatteryTitle "Battery"
+Number BatterySocSHS "Battery SOC"
+Number BatteryTemperatureSHS "Battery temperature"
+Number BatteryPowerSHS "Battery power"
+Number BatteryVoltageSHS "Battery voltage"
+
 /*
 ----------------------
  GRID

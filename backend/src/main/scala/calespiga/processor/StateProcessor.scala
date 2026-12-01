@@ -3,6 +3,7 @@ package calespiga.processor
 import calespiga.model.Action
 import calespiga.model.Event
 import calespiga.model.State
+import calespiga.processor.battery.BatteryProcessor
 import calespiga.processor.carCharger.CarChargerProcessor
 import calespiga.processor.gardenWatering.GardenWateringProcessor
 import calespiga.processor.greyWater.GreyWaterProcessor
@@ -55,6 +56,7 @@ object StateProcessor {
       zoneId: ZoneId
   ): List[EffectfulProcessor] = {
     List(
+      BatteryProcessor(config.battery).toEffectful,
       TemperaturesProcessor(
         config.temperatureFans,
         config.offlineDetector,
