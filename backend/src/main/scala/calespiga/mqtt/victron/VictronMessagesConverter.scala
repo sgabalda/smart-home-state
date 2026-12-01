@@ -23,7 +23,7 @@ object VictronMessagesConverter {
   )
   private case class BatteriesPayload(value: List[BatteryPayload])
 
-  private def powerDecoder(
+  private def valueDecoder(
       event: Float => VictronEventData
   ): String => Either[Throwable, VictronEventData] =
     rawJson =>
@@ -56,16 +56,21 @@ object VictronMessagesConverter {
       config.sunnyBoyProducedPowerTopic.replace("{portalId}", config.portalId)
     val batteriesTopic =
       config.batteriesTopic.replace("{portalId}", config.portalId)
+    val acOutFrequencyTopic =
+      config.acOutFrequencyTopic.replace("{portalId}", config.portalId)
     Impl(
       Map(
-        gridPowerTopic -> powerDecoder(
+        gridPowerTopic -> valueDecoder(
           Event.Victron.GridPowerReported.apply
         ),
-        homeConsumptionPowerTopic -> powerDecoder(
+        homeConsumptionPowerTopic -> valueDecoder(
           Event.Victron.HomeConsumptionPower.apply
         ),
-        sunnyBoyProducedPowerTopic -> powerDecoder(
+        sunnyBoyProducedPowerTopic -> valueDecoder(
           Event.Victron.SunnyBoyProducedPower.apply
+        ),
+        acOutFrequencyTopic -> valueDecoder(
+          Event.Victron.ACOutFrequencyReported.apply
         ),
         batteriesTopic -> ((rawJson: String) =>
           decode[BatteriesPayload](rawJson)
