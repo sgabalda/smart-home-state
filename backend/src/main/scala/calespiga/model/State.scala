@@ -298,8 +298,8 @@ object State {
       gridInjectedVallWh: Float = 0f,
       gridInjectedPlaWh: Float = 0f,
       gridInjectedPicWh: Float = 0f,
-      lastHomeMeterEnergyWh: Option[Float] = None,
-      lastHomeMeterUpdate: Option[java.time.Instant] = None,
+      lastHomeConsumptionPower: Option[Float] = None,
+      lastHomeConsumptionPowerUpdate: Option[java.time.Instant] = None,
       lastGridPower: Option[Float] = None,
       lastGridPowerUpdate: Option[java.time.Instant] = None,
       lastGridTariff: Option[GridTariff] = None

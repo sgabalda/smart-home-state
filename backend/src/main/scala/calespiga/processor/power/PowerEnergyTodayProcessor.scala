@@ -64,31 +64,31 @@ private[power] object PowerEnergyTodayProcessor {
           energyUIActions(updated, updateAll = dayChanged, updateGrid = true)
         )
 
-      case Event.Power.HomeConsumptionEnergyReported(energyWh)
-          if energyWh.isFinite =>
+      case Event.Victron.HomeConsumptionPower(powerConsumed)
+          if powerConsumed.isFinite =>
         val previous = state.powerManagement.energyToday
         val (today, dayChanged) = forToday(previous, timestamp)
-        val isNewerReading = today.lastHomeMeterUpdate.forall(
+        val isNewerReading = today.lastHomeConsumptionPowerUpdate.forall(
           previousTimestamp => timestamp.isAfter(previousTimestamp)
         )
 
         if (!isNewerReading) (state, Set.empty)
         else {
-          val energySinceLastReading =
-            for {
-              previousTimestamp <- today.lastHomeMeterUpdate
-              previousEnergy <- today.lastHomeMeterEnergyWh
-              if previousTimestamp.atZone(zone).toLocalDate ==
-                timestamp.atZone(zone).toLocalDate
-              if energyWh >= previousEnergy
-            } yield energyWh - previousEnergy
-
-          val updated = today
-            .modify(_.homeConsumptionWh)
-            .using(_ + energySinceLastReading.getOrElse(0f))
-            .modify(_.lastHomeMeterEnergyWh)
-            .setTo(Some(energyWh))
-            .modify(_.lastHomeMeterUpdate)
+          val updated = today.lastHomeConsumptionPowerUpdate
+            .zip(today.lastHomeConsumptionPower)
+            .foldLeft(today) { case (energy, (lastUpdate, lastPower)) =>
+              if (timestamp.isAfter(lastUpdate))
+                addHomeConsumptionEnergy(
+                  energy,
+                  lastUpdate,
+                  timestamp,
+                  lastPower
+                )
+              else energy
+            }
+            .modify(_.lastHomeConsumptionPower)
+            .setTo(Some(powerConsumed))
+            .modify(_.lastHomeConsumptionPowerUpdate)
             .setTo(Some(timestamp))
           val newState =
             state.modify(_.powerManagement.energyToday).setTo(updated)
@@ -102,7 +102,7 @@ private[power] object PowerEnergyTodayProcessor {
           )
         }
 
-      case Event.Power.PowerStatusReported(_, _, powerFromNetwork)
+      case Event.Victron.GridPowerReported(powerFromNetwork)
           if powerFromNetwork.isFinite =>
         val previous = state.powerManagement.energyToday
         val (today, dayChanged) = forToday(previous, timestamp)
@@ -203,6 +203,30 @@ private[power] object PowerEnergyTodayProcessor {
         addConsumedEnergy(energy, tariff, wattHours.toFloat)
       else
         addInjectedEnergy(energy, tariff, -wattHours.toFloat)
+    }
+
+    private def addHomeConsumptionEnergy(
+        energy: PowerEnergyToday,
+        lastUpdate: Instant,
+        currentTimestamp: Instant,
+        previousPower: Float
+    ): PowerEnergyToday = {
+      val dayStart =
+        currentTimestamp.atZone(zone).toLocalDate.atStartOfDay(zone).toInstant
+      val maximumIntervalStart =
+        currentTimestamp.minusNanos(config.maxHomeConsumptionReadingGap.toNanos)
+      val intervalStart =
+        if (lastUpdate.isAfter(maximumIntervalStart)) lastUpdate
+        else maximumIntervalStart
+      val effectiveStart =
+        if (intervalStart.isBefore(dayStart)) dayStart else intervalStart
+      val wattHours =
+        java.time.Duration
+          .between(effectiveStart, currentTimestamp)
+          .toNanos
+          .toDouble * previousPower / 3_600_000_000_000d
+
+      energy.modify(_.homeConsumptionWh).using(_ + wattHours.toFloat)
     }
 
     private def addConsumedEnergy(
