@@ -252,6 +252,7 @@ object State {
       dynamic: DynamicPower = DynamicPower(),
       homeConsumption: Option[Float] = None,
       powerFromNetwork: Option[Float] = None,
+      acOutFrequency: Option[Float] = None,
       energyToday: PowerEnergyToday = PowerEnergyToday()
   )
   object PowerManagement {
@@ -269,6 +270,8 @@ object State {
           cursor.getOrElse[Option[Float]]("homeConsumption")(None)
         powerFromNetwork <-
           cursor.getOrElse[Option[Float]]("powerFromNetwork")(None)
+        acOutFrequency <-
+          cursor.getOrElse[Option[Float]]("acOutFrequency")(None)
         energyToday <-
           cursor.getOrElse[PowerEnergyToday]("energyToday")(
             PowerEnergyToday()
@@ -278,6 +281,7 @@ object State {
         dynamic,
         homeConsumption,
         powerFromNetwork,
+        acOutFrequency,
         energyToday
       )
     }

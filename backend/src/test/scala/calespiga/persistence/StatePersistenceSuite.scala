@@ -27,6 +27,7 @@ class StatePersistenceSuite extends CatsEffectSuite {
   )
 
   private val someState: State = State(
+    powerManagement = State.PowerManagement(acOutFrequency = Some(50.0f)),
     temperatures = State.Temperatures(
       externalTemperature = Some(20.0),
       electronicsTemperature = Some(40.0),
@@ -116,6 +117,7 @@ class StatePersistenceSuite extends CatsEffectSuite {
           powerManagement.mapObject(
             _.remove("homeConsumption")
               .remove("powerFromNetwork")
+              .remove("acOutFrequency")
               .remove("energyToday")
               .add("dynamic", dynamicPower.mapObject(_.remove("lastCycleAt")))
           )
@@ -137,6 +139,10 @@ class StatePersistenceSuite extends CatsEffectSuite {
         )
         assertEquals(
           loadedState.map(_.powerManagement.powerFromNetwork),
+          Right(None)
+        )
+        assertEquals(
+          loadedState.map(_.powerManagement.acOutFrequency),
           Right(None)
         )
       }

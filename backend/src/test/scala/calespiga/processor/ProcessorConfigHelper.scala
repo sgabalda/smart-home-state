@@ -166,7 +166,8 @@ object ProcessorConfigHelper {
       gridInjectedPlaItem = "power/gridInjectedPlaToday",
       gridInjectedPicItem = "power/gridInjectedPicToday"
     ),
-    dynamicPower = dynamicPowerProcessorConfig
+    dynamicPower = dynamicPowerProcessorConfig,
+    acOutFrequencyItem = "power/acOutFrequency"
   )
 
   val gridConfig: GridConfig = GridConfig(

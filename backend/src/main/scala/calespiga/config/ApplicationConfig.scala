@@ -110,7 +110,8 @@ final case class CarChargerConfig(
 final case class PowerProcessorConfig(
     powerAvailable: PowerAvailableProcessorConfig,
     energyToday: PowerEnergyTodayConfig,
-    dynamicPower: DynamicPowerProcessorConfig
+    dynamicPower: DynamicPowerProcessorConfig,
+    acOutFrequencyItem: String
 ) derives ConfigReader
 
 final case class PowerEnergyTodayConfig(
