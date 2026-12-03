@@ -19,7 +19,11 @@ private[power] object ACOutFrequencyProcessor {
     ): (State, Set[Action]) = eventData match
       case StartupEvent =>
         (
-          state.modify(_.powerManagement.acOutFrequency).setTo(None),
+          state
+            .modify(_.powerManagement.acOutFrequency)
+            .setTo(None)
+            .modify(_.powerManagement.acOutFrequencyLastUpdate)
+            .setTo(None),
           Set(Action.SetUIItemValue(item, "-"))
         )
       case Event.Victron.ACOutFrequencyReported(frequency)
@@ -27,7 +31,9 @@ private[power] object ACOutFrequencyProcessor {
         (
           state
             .modify(_.powerManagement.acOutFrequency)
-            .setTo(Some(frequency)),
+            .setTo(Some(frequency))
+            .modify(_.powerManagement.acOutFrequencyLastUpdate)
+            .setTo(Some(timestamp)),
           Set(Action.SetUIItemValue(item, f"$frequency%.2f"))
         )
       case _ =>

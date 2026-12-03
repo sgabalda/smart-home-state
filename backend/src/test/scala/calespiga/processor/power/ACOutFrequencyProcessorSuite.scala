@@ -26,6 +26,10 @@ class ACOutFrequencyProcessorSuite extends FunSuite {
       Some(frequency)
     )
     assertEquals(
+      newState.powerManagement.acOutFrequencyLastUpdate,
+      Some(now)
+    )
+    assertEquals(
       actions,
       Set[Action](Action.SetUIItemValue(item, f"$frequency%.2f"))
     )
@@ -47,10 +51,13 @@ class ACOutFrequencyProcessorSuite extends FunSuite {
     val state = State()
       .modify(_.powerManagement.acOutFrequency)
       .setTo(Some(50f))
+      .modify(_.powerManagement.acOutFrequencyLastUpdate)
+      .setTo(Some(now))
     val (newState, actions) =
       processor.process(state, Event.System.StartupEvent, now)
 
     assertEquals(newState.powerManagement.acOutFrequency, None)
+    assertEquals(newState.powerManagement.acOutFrequencyLastUpdate, None)
     assertEquals(actions, Set[Action](Action.SetUIItemValue(item, "-")))
   }
 }

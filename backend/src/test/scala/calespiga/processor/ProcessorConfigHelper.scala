@@ -139,6 +139,8 @@ object ProcessorConfigHelper {
     PowerAvailableProcessorConfig(
       periodAlarmWithError = 10.minutes,
       periodAlarmNoProduction = 15.minutes,
+      acOutFrequencyMaxAge = 5.minutes,
+      maxPowerAvailable = 3000f,
       powerAvailableItem = "power/powerAvailable",
       powerProducedItem = "power/powerProduced",
       powerDiscardedItem = "power/powerDiscarded",
