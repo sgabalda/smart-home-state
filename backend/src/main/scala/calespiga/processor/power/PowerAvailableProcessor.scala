@@ -3,9 +3,7 @@ package calespiga.processor.power
 import calespiga.config.PowerAvailableProcessorConfig
 import calespiga.model.Action
 import calespiga.model.Event
-import calespiga.model.Event.Power.HomeConsumptionPowerReported
 import calespiga.model.Event.Power.PowerProductionReadingError
-import calespiga.model.Event.Power.PowerStatusReported
 import calespiga.model.Event.System.StartupEvent
 import calespiga.model.State
 import calespiga.processor.SingleProcessor
@@ -110,13 +108,60 @@ object PowerAvailableProcessor {
               STATUS_OK
             )
         )
-      case HomeConsumptionPowerReported(powerConsumed) =>
+      case Event.Victron.HomeConsumptionPower(powerConsumed)
+          if powerConsumed.isFinite =>
         (
           state
             .modify(_.powerManagement.homeConsumption)
             .setTo(Some(powerConsumed)),
           homeConsumptionUIActions(powerConsumed)
         )
+      case Event.Victron.SunnyBoyProducedPower(powerProduced)
+          if powerProduced.isFinite =>
+        state.powerManagement.acOutFrequency match
+          case Some(frequency) if frequency.isFinite =>
+            val (powerAvailable, powerDiscarded) =
+              if (frequency >= 52f)
+                (
+                  config.maxPowerAvailable,
+                  config.maxPowerAvailable - powerProduced
+                )
+              else if (frequency <= 51f)
+                (powerProduced, 0f)
+              else {
+                val availablePowerEstimation =
+                  powerProduced / (52f - frequency)
+                val availablePower =
+                  Math.min(availablePowerEstimation, config.maxPowerAvailable)
+                (availablePower, availablePower - powerProduced)
+              }
+            val newState = state
+              .modify(_.powerManagement.production.powerAvailable)
+              .setTo(Some(powerAvailable))
+              .modify(_.powerManagement.production.powerProduced)
+              .setTo(Some(powerProduced))
+              .modify(_.powerManagement.production.powerDiscarded)
+              .setTo(Some(powerDiscarded))
+              .modify(_.powerManagement.production.lastError)
+              .setTo(None)
+              .modify(_.powerManagement.production.lastUpdate)
+              .setTo(Some(timestamp))
+              .modify(_.powerManagement.production.lastProducedPower)
+              .using(current =>
+                if (powerProduced > 0) Some(timestamp)
+                else current
+              )
+            (
+              newState,
+              updateUIItemActions(
+                powerAvailable,
+                powerProduced,
+                powerDiscarded
+              ) ++ actionsBasedOnPower(powerAvailable) +
+                Action.SetUIItemValue(config.readingsStatusItem, STATUS_OK)
+            )
+          case _ =>
+            (state, Set.empty)
       case Event.Victron.GridPowerReported(powerFromNetwork)
           if powerFromNetwork.isFinite =>
         (
@@ -157,66 +202,16 @@ object PowerAvailableProcessor {
               .setTo(None)
               .modify(_.powerManagement.production.powerDiscarded)
               .setTo(None)
-              .modify(_.powerManagement.powerFromNetwork)
-              .setTo(None)
               .modify(_.powerManagement.production.lastError)
               .setTo(Some(timestamp))
             (
               newState,
-              updateUIItemActions(0f, 0f, 0f)
-                ++ networkPowerUIActions(0f)
-                + Action.SetUIItemValue(
+              updateUIItemActions(0f, 0f, 0f) +
+                Action.SetUIItemValue(
                   config.readingsStatusItem,
                   STATUS_TEMPORARY_ERROR
                 )
             )
-      case PowerStatusReported(
-            Some(
-              PowerStatusReported.PowerProductionReported(
-                powerAvailable,
-                powerProduced,
-                powerDiscarded,
-                linesPower
-              )
-            ),
-            homeConsumption,
-            powerFromNetwork
-          ) =>
-        val newState = state
-          .modify(_.powerManagement.production.powerAvailable)
-          .setTo(Some(powerAvailable))
-          .modify(_.powerManagement.production.powerProduced)
-          .setTo(Some(powerProduced))
-          .modify(_.powerManagement.production.powerDiscarded)
-          .setTo(Some(powerDiscarded))
-          .modify(_.powerManagement.homeConsumption)
-          .setTo(Some(homeConsumption))
-          .modify(_.powerManagement.powerFromNetwork)
-          .setTo(Some(powerFromNetwork))
-          .modify(_.powerManagement.production.linesPower)
-          .setTo(linesPower)
-          .modify(_.powerManagement.production.lastError)
-          .setTo(None)
-          .modify(_.powerManagement.production.lastUpdate)
-          .setTo(Some(timestamp))
-          .modify(_.powerManagement.production.lastProducedPower)
-          .using(current =>
-            if (powerProduced > 0)
-              Some(timestamp)
-            else
-              current
-          )
-        (
-          newState,
-          updateUIItemActions(powerAvailable, powerProduced, powerDiscarded)
-            ++ homeConsumptionUIActions(homeConsumption)
-            ++ networkPowerUIActions(powerFromNetwork)
-            ++ actionsBasedOnPower(powerAvailable) +
-            Action.SetUIItemValue(
-              config.readingsStatusItem,
-              STATUS_OK
-            )
-        )
       case _ =>
         (state, Set.empty)
   }

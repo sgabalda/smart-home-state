@@ -130,6 +130,7 @@ final case class PowerEnergyTodayConfig(
 final case class PowerAvailableProcessorConfig(
     periodAlarmWithError: FiniteDuration,
     periodAlarmNoProduction: FiniteDuration,
+    maxPowerAvailable: Float,
     powerAvailableItem: String,
     powerProducedItem: String,
     powerDiscardedItem: String,

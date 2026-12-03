@@ -14,6 +14,7 @@ class PowerAvailableProcessorSuite extends FunSuite {
   val dummyConfig = PowerAvailableProcessorConfig(
     periodAlarmWithError = 5.minutes,
     periodAlarmNoProduction = 10.hours,
+    maxPowerAvailable = 10000f,
     powerAvailableItem = "PowerAvailableItem",
     powerProducedItem = "PowerProducedItem",
     powerDiscardedItem = "PowerDiscardedItem",
@@ -25,48 +26,22 @@ class PowerAvailableProcessorSuite extends FunSuite {
     PowerAvailableProcessor(dummyConfig, java.time.ZoneId.of("UTC"))
   val now = Instant.parse("2023-08-17T10:00:00Z")
 
-  private def powerStatusEvent(
-      powerAvailable: Float,
-      powerProduced: Float,
-      powerDiscarded: Float,
-      linesPower: List[Float],
-      homeConsumption: Float = 0f,
-      powerFromNetwork: Float = 0f
-  ): Event.Power.PowerStatusReported =
-    Event.Power.PowerStatusReported(
-      Some(
-        Event.Power.PowerStatusReported.PowerProductionReported(
-          powerAvailable,
-          powerProduced,
-          powerDiscarded,
-          linesPower
-        )
-      ),
-      homeConsumption,
-      powerFromNetwork
-    )
+  private def stateWithFrequency(frequency: Float): State =
+    State()
+      .modify(_.powerManagement.acOutFrequency)
+      .setTo(Some(frequency))
 
   test(
-    "PowerProductionReported updates state with all power values and timestamp"
+    "SunnyBoyProducedPower updates production state using stored frequency"
   ) {
-    val powerAvailable = 100.5f
     val powerProduced = 75.3f
-    val powerDiscarded = 25.2f
-    val linesPower = List(10.0f, 20.0f, 30.0f)
-    val state = State()
-    val event = powerStatusEvent(
-      powerAvailable,
-      powerProduced,
-      powerDiscarded,
-      linesPower,
-      80f,
-      20f
-    )
+    val state = stateWithFrequency(51f)
+    val event = Event.Victron.SunnyBoyProducedPower(powerProduced)
     val (newState, _) = processor.process(state, event, now)
 
     assertEquals(
       newState.powerManagement.production.powerAvailable,
-      Some(powerAvailable)
+      Some(powerProduced)
     )
     assertEquals(
       newState.powerManagement.production.powerProduced,
@@ -74,24 +49,24 @@ class PowerAvailableProcessorSuite extends FunSuite {
     )
     assertEquals(
       newState.powerManagement.production.powerDiscarded,
-      Some(powerDiscarded)
+      Some(0f)
     )
-    assertEquals(newState.powerManagement.production.linesPower, linesPower)
+    assertEquals(newState.powerManagement.production.linesPower, List.empty)
     assertEquals(newState.powerManagement.production.lastUpdate, Some(now))
     assertEquals(
       newState.powerManagement.production.lastProducedPower,
       Some(now)
     )
-    assertEquals(newState.powerManagement.homeConsumption, Some(80f))
-    assertEquals(newState.powerManagement.powerFromNetwork, Some(20f))
+    assertEquals(newState.powerManagement.homeConsumption, None)
+    assertEquals(newState.powerManagement.powerFromNetwork, None)
   }
 
   test(
-    "HomeConsumptionPowerReported updates the home consumption state and UI"
+    "Victron home consumption updates the state and UI"
   ) {
     val (newState, actions) = processor.process(
       State(),
-      Event.Power.HomeConsumptionPowerReported(640f),
+      Event.Victron.HomeConsumptionPower(640f),
       now
     )
 
@@ -105,28 +80,115 @@ class PowerAvailableProcessorSuite extends FunSuite {
   }
 
   test(
-    "PowerProductionReported with zero power does not update lastProducedPower"
+    "Victron grid power updates the state and UI"
   ) {
-    val powerAvailable = 100.5f
-    val powerProduced = 0.0f
-    val powerDiscarded = 100.5f
-    val linesPower = List.empty[Float]
-    val previousTimestamp = Instant.parse("2023-08-17T09:00:00Z")
+    val (newState, actions) = processor.process(
+      State(),
+      Event.Victron.GridPowerReported(20f),
+      now
+    )
+
+    assertEquals(newState.powerManagement.powerFromNetwork, Some(20f))
+    assertEquals(
+      actions,
+      Set[Action](
+        Action.SetUIItemValue(dummyConfig.powerFromNetworkItem, "20")
+      )
+    )
+  }
+
+  test(
+    "production reading waits for a frequency and ignores legacy power events"
+  ) {
     val state = State()
+    val (_, noFrequencyActions) = processor.process(
+      state,
+      Event.Victron.SunnyBoyProducedPower(100f),
+      now
+    )
+    val (legacyHomeState, legacyHomeActions) = processor.process(
+      state,
+      Event.Power.HomeConsumptionPowerReported(100f),
+      now
+    )
+    val (legacyStatusState, legacyStatusActions) = processor.process(
+      state,
+      Event.Power.PowerStatusReported(
+        None,
+        homeConsumption = 100f,
+        powerFromNetwork = 10f
+      ),
+      now
+    )
+
+    assertEquals(noFrequencyActions, Set.empty)
+    assertEquals(legacyHomeState, state)
+    assertEquals(legacyHomeActions, Set.empty)
+    assertEquals(legacyStatusState, state)
+    assertEquals(legacyStatusActions, Set.empty)
+  }
+
+  test(
+    "SunnyBoy production estimates available and discarded power from frequency"
+  ) {
+    val state = stateWithFrequency(51.5f)
+    val (_, actions) = processor.process(
+      state,
+      Event.Victron.SunnyBoyProducedPower(1000f),
+      now
+    )
+
+    assert(
+      actions.contains(
+        Action.SetUIItemValue(dummyConfig.powerAvailableItem, "2000")
+      )
+    )
+    assert(
+      actions.contains(
+        Action.SetUIItemValue(dummyConfig.powerDiscardedItem, "1000")
+      )
+    )
+  }
+
+  test(
+    "SunnyBoy production caps estimated available power at the configured maximum"
+  ) {
+    val state = stateWithFrequency(51.5f)
+    val cappedProcessor = PowerAvailableProcessor(
+      dummyConfig.copy(maxPowerAvailable = 1500f),
+      java.time.ZoneId.of("UTC")
+    )
+    val (newState, _) = cappedProcessor.process(
+      state,
+      Event.Victron.SunnyBoyProducedPower(1000f),
+      now
+    )
+
+    assertEquals(
+      newState.powerManagement.production.powerAvailable,
+      Some(1500f)
+    )
+    assertEquals(
+      newState.powerManagement.production.powerDiscarded,
+      Some(500f)
+    )
+  }
+
+  test(
+    "SunnyBoyProducedPower with zero power does not update lastProducedPower"
+  ) {
+    val powerProduced = 0.0f
+    val previousTimestamp = Instant.parse("2023-08-17T09:00:00Z")
+    val state = stateWithFrequency(51f)
       .modify(_.powerManagement.production.lastProducedPower)
       .setTo(Some(previousTimestamp))
 
-    val event = powerStatusEvent(
-      powerAvailable,
-      powerProduced,
-      powerDiscarded,
-      linesPower
-    )
+    val event = Event.Victron.SunnyBoyProducedPower(powerProduced)
     val (newState, _) = processor.process(state, event, now)
 
     assertEquals(
       newState.powerManagement.production.powerAvailable,
-      Some(powerAvailable)
+      Some(0f)
     )
     assertEquals(
       newState.powerManagement.production.powerProduced,
@@ -141,28 +203,18 @@ class PowerAvailableProcessorSuite extends FunSuite {
   }
 
   test(
-    "PowerProductionReported emits actions to update UI items with correct item names"
+    "SunnyBoyProducedPower emits actions to update UI items with correct item names"
   ) {
-    val powerAvailable = 100.5f
     val powerProduced = 75.3f
-    val powerDiscarded = 25.2f
-    val linesPower = List.empty[Float]
-    val state = State()
-    val event = powerStatusEvent(
-      powerAvailable,
-      powerProduced,
-      powerDiscarded,
-      linesPower,
-      80f,
-      20f
-    )
+    val state = stateWithFrequency(51f)
+    val event = Event.Victron.SunnyBoyProducedPower(powerProduced)
     val (_, actions) = processor.process(state, event, now)
 
     assert(
       actions.contains(
         Action.SetUIItemValue(
           dummyConfig.powerAvailableItem,
-          f"$powerAvailable%.0f"
+          f"$powerProduced%.0f"
         )
       ),
       "Should set powerAvailableItem"
@@ -180,24 +232,10 @@ class PowerAvailableProcessorSuite extends FunSuite {
       actions.contains(
         Action.SetUIItemValue(
           dummyConfig.powerDiscardedItem,
-          f"$powerDiscarded%.0f"
+          "0"
         )
       ),
       "Should set powerDiscardedItem"
-    )
-
-    assert(
-      actions.contains(
-        Action.SetUIItemValue(dummyConfig.homeConsumptionItem, "80")
-      ),
-      "Should set homeConsumptionItem"
-    )
-
-    assert(
-      actions.contains(
-        Action.SetUIItemValue(dummyConfig.powerFromNetworkItem, "20")
-      ),
-      "Should set powerFromNetworkItem"
     )
 
     assert(
@@ -213,25 +251,17 @@ class PowerAvailableProcessorSuite extends FunSuite {
       actions.count {
         case Action.SetUIItemValue(_, _) => true; case _ => false
       },
-      6,
-      "Should emit exactly 6 UI update actions"
+      4,
+      "Should emit exactly 4 UI update actions"
     )
   }
 
   test(
-    "PowerProductionReported with power > 0 emits delayed action for no production notification"
+    "SunnyBoyProducedPower with power > 0 emits delayed action for no production notification"
   ) {
-    val powerAvailable = 100.5f
     val powerProduced = 75.3f
-    val powerDiscarded = 25.2f
-    val linesPower = List.empty[Float]
-    val state = State()
-    val event = powerStatusEvent(
-      powerAvailable,
-      powerProduced,
-      powerDiscarded,
-      linesPower
-    )
+    val state = stateWithFrequency(51f)
+    val event = Event.Victron.SunnyBoyProducedPower(powerProduced)
     val (_, actions) = processor.process(state, event, now)
 
     val delayedAction = actions.find {
@@ -250,19 +280,11 @@ class PowerAvailableProcessorSuite extends FunSuite {
   }
 
   test(
-    "PowerProductionReported with powerAvailable = 0 does not emit delayed action for no production notification"
+    "SunnyBoyProducedPower with no power does not emit delayed action for no production notification"
   ) {
-    val powerAvailable = 0.0f
     val powerProduced = 0.0f
-    val powerDiscarded = 0.0f
-    val linesPower = List.empty[Float]
-    val state = State()
-    val event = powerStatusEvent(
-      powerAvailable,
-      powerProduced,
-      powerDiscarded,
-      linesPower
-    )
+    val state = stateWithFrequency(51f)
+    val event = Event.Victron.SunnyBoyProducedPower(powerProduced)
     val (_, actions) = processor.process(state, event, now)
 
     val delayedAction = actions.find {
@@ -421,7 +443,7 @@ class PowerAvailableProcessorSuite extends FunSuite {
       "Should set readingsStatusItem to temporary error status"
     )
 
-    assertEquals(actions.size, 5, "Should emit exactly 5 UI update actions")
+    assertEquals(actions.size, 4, "Should emit exactly 4 UI update actions")
   }
 
   test(
@@ -495,24 +517,19 @@ class PowerAvailableProcessorSuite extends FunSuite {
   }
 
   test(
-    "PowerProductionReported after previous error clears lastError and sets status to OK"
+    "SunnyBoyProducedPower after previous error clears lastError and sets status to OK"
   ) {
     val errorTimestamp = Instant.parse("2023-08-17T09:30:00Z")
     val state = State()
       .modify(_.powerManagement.production.lastError)
       .setTo(Some(errorTimestamp))
 
-    val powerAvailable = 100.5f
     val powerProduced = 75.3f
-    val powerDiscarded = 25.2f
-    val linesPower = List.empty[Float]
-    val event = powerStatusEvent(
-      powerAvailable,
-      powerProduced,
-      powerDiscarded,
-      linesPower
-    )
-    val (newState, actions) = processor.process(state, event, now)
+    val stateWithError = state
+      .modify(_.powerManagement.acOutFrequency)
+      .setTo(Some(51f))
+    val event = Event.Victron.SunnyBoyProducedPower(powerProduced)
+    val (newState, actions) = processor.process(stateWithError, event, now)
 
     assertEquals(
       newState.powerManagement.production.lastError,
@@ -522,7 +539,7 @@ class PowerAvailableProcessorSuite extends FunSuite {
 
     assertEquals(
       newState.powerManagement.production.powerAvailable,
-      Some(powerAvailable),
+      Some(powerProduced),
       "powerAvailable should be updated"
     )
 
