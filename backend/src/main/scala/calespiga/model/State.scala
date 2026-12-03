@@ -253,6 +253,7 @@ object State {
       homeConsumption: Option[Float] = None,
       powerFromNetwork: Option[Float] = None,
       acOutFrequency: Option[Float] = None,
+      acOutFrequencyLastUpdate: Option[java.time.Instant] = None,
       energyToday: PowerEnergyToday = PowerEnergyToday()
   )
   object PowerManagement {
@@ -272,6 +273,11 @@ object State {
           cursor.getOrElse[Option[Float]]("powerFromNetwork")(None)
         acOutFrequency <-
           cursor.getOrElse[Option[Float]]("acOutFrequency")(None)
+        acOutFrequencyLastUpdate <-
+          cursor
+            .getOrElse[Option[java.time.Instant]]("acOutFrequencyLastUpdate")(
+              None
+            )
         energyToday <-
           cursor.getOrElse[PowerEnergyToday]("energyToday")(
             PowerEnergyToday()
@@ -282,6 +288,7 @@ object State {
         homeConsumption,
         powerFromNetwork,
         acOutFrequency,
+        acOutFrequencyLastUpdate,
         energyToday
       )
     }

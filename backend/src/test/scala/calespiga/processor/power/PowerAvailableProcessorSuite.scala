@@ -14,6 +14,7 @@ class PowerAvailableProcessorSuite extends FunSuite {
   val dummyConfig = PowerAvailableProcessorConfig(
     periodAlarmWithError = 5.minutes,
     periodAlarmNoProduction = 10.hours,
+    acOutFrequencyMaxAge = 5.minutes,
     maxPowerAvailable = 10000f,
     powerAvailableItem = "PowerAvailableItem",
     powerProducedItem = "PowerProducedItem",
@@ -30,6 +31,8 @@ class PowerAvailableProcessorSuite extends FunSuite {
     State()
       .modify(_.powerManagement.acOutFrequency)
       .setTo(Some(frequency))
+      .modify(_.powerManagement.acOutFrequencyLastUpdate)
+      .setTo(Some(now))
 
   test(
     "SunnyBoyProducedPower updates production state using stored frequency"
@@ -171,6 +174,70 @@ class PowerAvailableProcessorSuite extends FunSuite {
     assertEquals(
       newState.powerManagement.production.powerDiscarded,
       Some(500f)
+    )
+  }
+
+  test("AC frequency event recalculates an already stored production reading") {
+    val state = State()
+      .modify(_.powerManagement.production.powerProduced)
+      .setTo(Some(1000f))
+    val (newState, actions) = processor.process(
+      state,
+      Event.Victron.ACOutFrequencyReported(51.5f),
+      now
+    )
+
+    assertEquals(
+      newState.powerManagement.production.powerAvailable,
+      Some(2000f)
+    )
+    assertEquals(
+      newState.powerManagement.production.powerDiscarded,
+      Some(1000f)
+    )
+    assert(
+      actions.contains(
+        Action.SetUIItemValue(dummyConfig.powerAvailableItem, "2000")
+      )
+    )
+  }
+
+  test("stale AC frequency ignores a new production reading") {
+    val staleTimestamp = now.minusSeconds(6.minutes.toSeconds)
+    val state = State()
+      .modify(_.powerManagement.acOutFrequency)
+      .setTo(Some(51f))
+      .modify(_.powerManagement.acOutFrequencyLastUpdate)
+      .setTo(Some(staleTimestamp))
+    val (newState, actions) = processor.process(
+      state,
+      Event.Victron.SunnyBoyProducedPower(1000f),
+      now
+    )
+
+    assertEquals(newState, state)
+    assertEquals(actions, Set.empty)
+  }
+
+  test("discarded power is never negative") {
+    val lowMaximumProcessor = PowerAvailableProcessor(
+      dummyConfig.copy(maxPowerAvailable = 3000f),
+      java.time.ZoneId.of("UTC")
+    )
+    val state = stateWithFrequency(52f)
+    val (newState, _) = lowMaximumProcessor.process(
+      state,
+      Event.Victron.SunnyBoyProducedPower(3500f),
+      now
+    )
+
+    assertEquals(
+      newState.powerManagement.production.powerAvailable,
+      Some(3000f)
+    )
+    assertEquals(
+      newState.powerManagement.production.powerDiscarded,
+      Some(0f)
     )
   }
 
@@ -528,6 +595,8 @@ class PowerAvailableProcessorSuite extends FunSuite {
     val stateWithError = state
       .modify(_.powerManagement.acOutFrequency)
       .setTo(Some(51f))
+      .modify(_.powerManagement.acOutFrequencyLastUpdate)
+      .setTo(Some(now))
     val event = Event.Victron.SunnyBoyProducedPower(powerProduced)
     val (newState, actions) = processor.process(stateWithError, event, now)
 

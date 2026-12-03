@@ -79,6 +79,76 @@ object PowerAvailableProcessor {
           f"$powerFromNetwork%.0f"
         )
       )
+
+    private def calculatePower(
+        powerProduced: Float,
+        frequency: Float
+    ): (Float, Float) =
+      if (frequency >= 52f) {
+        val powerAvailable = config.maxPowerAvailable
+        val powerDiscarded =
+          Math.max(0f, powerAvailable - powerProduced)
+        (powerAvailable, powerDiscarded)
+      } else if (frequency <= 51f) {
+        (powerProduced, 0f)
+      } else {
+        val availablePowerEstimation =
+          powerProduced / (52f - frequency)
+        val powerAvailable =
+          Math.min(availablePowerEstimation, config.maxPowerAvailable)
+        val powerDiscarded =
+          Math.max(0f, powerAvailable - powerProduced)
+        (powerAvailable, powerDiscarded)
+      }
+
+    private def updateProduction(
+        state: State,
+        powerProduced: Float,
+        frequency: Float,
+        timestamp: Instant
+    ): (State, Set[Action]) = {
+      val (powerAvailable, powerDiscarded) =
+        calculatePower(powerProduced, frequency)
+      val newState = state
+        .modify(_.powerManagement.acOutFrequency)
+        .setTo(Some(frequency))
+        .modify(_.powerManagement.production.powerAvailable)
+        .setTo(Some(powerAvailable))
+        .modify(_.powerManagement.production.powerProduced)
+        .setTo(Some(powerProduced))
+        .modify(_.powerManagement.production.powerDiscarded)
+        .setTo(Some(powerDiscarded))
+        .modify(_.powerManagement.production.lastError)
+        .setTo(None)
+        .modify(_.powerManagement.production.lastUpdate)
+        .setTo(Some(timestamp))
+        .modify(_.powerManagement.production.lastProducedPower)
+        .using(current =>
+          if (powerProduced > 0) Some(timestamp)
+          else current
+        )
+      (
+        newState,
+        updateUIItemActions(
+          powerAvailable,
+          powerProduced,
+          powerDiscarded
+        ) ++ actionsBasedOnPower(powerAvailable) +
+          Action.SetUIItemValue(config.readingsStatusItem, STATUS_OK)
+      )
+    }
+
+    private def frequencyIsFresh(
+        state: State,
+        timestamp: Instant
+    ): Boolean = {
+      val cutoff =
+        timestamp.minusMillis(config.acOutFrequencyMaxAge.toMillis)
+      state.powerManagement.acOutFrequencyLastUpdate.exists(
+        _.compareTo(cutoff) >= 0
+      )
+    }
+
     override def process(
         state: State,
         eventData: Event.EventData,
@@ -97,6 +167,10 @@ object PowerAvailableProcessor {
             .modify(_.powerManagement.homeConsumption)
             .setTo(None)
             .modify(_.powerManagement.powerFromNetwork)
+            .setTo(None)
+            .modify(_.powerManagement.acOutFrequency)
+            .setTo(None)
+            .modify(_.powerManagement.acOutFrequencyLastUpdate)
             .setTo(None)
             .modify(_.powerManagement.production.lastError)
             .setTo(None),
@@ -117,51 +191,31 @@ object PowerAvailableProcessor {
           homeConsumptionUIActions(powerConsumed)
         )
       case Event.Victron.SunnyBoyProducedPower(powerProduced)
-          if powerProduced.isFinite =>
+          if powerProduced.isFinite && powerProduced >= 0f =>
         state.powerManagement.acOutFrequency match
-          case Some(frequency) if frequency.isFinite =>
-            val (powerAvailable, powerDiscarded) =
-              if (frequency >= 52f)
-                (
-                  config.maxPowerAvailable,
-                  config.maxPowerAvailable - powerProduced
-                )
-              else if (frequency <= 51f)
-                (powerProduced, 0f)
-              else {
-                val availablePowerEstimation =
-                  powerProduced / (52f - frequency)
-                val availablePower =
-                  Math.min(availablePowerEstimation, config.maxPowerAvailable)
-                (availablePower, availablePower - powerProduced)
-              }
-            val newState = state
-              .modify(_.powerManagement.production.powerAvailable)
-              .setTo(Some(powerAvailable))
-              .modify(_.powerManagement.production.powerProduced)
-              .setTo(Some(powerProduced))
-              .modify(_.powerManagement.production.powerDiscarded)
-              .setTo(Some(powerDiscarded))
-              .modify(_.powerManagement.production.lastError)
-              .setTo(None)
-              .modify(_.powerManagement.production.lastUpdate)
-              .setTo(Some(timestamp))
-              .modify(_.powerManagement.production.lastProducedPower)
-              .using(current =>
-                if (powerProduced > 0) Some(timestamp)
-                else current
-              )
-            (
-              newState,
-              updateUIItemActions(
-                powerAvailable,
-                powerProduced,
-                powerDiscarded
-              ) ++ actionsBasedOnPower(powerAvailable) +
-                Action.SetUIItemValue(config.readingsStatusItem, STATUS_OK)
-            )
+          case Some(frequency)
+              if frequency.isFinite && frequencyIsFresh(state, timestamp) =>
+            updateProduction(state, powerProduced, frequency, timestamp)
           case _ =>
             (state, Set.empty)
+      case Event.Victron.ACOutFrequencyReported(frequency)
+          if frequency.isFinite =>
+        val stateWithFrequency = state
+          .modify(_.powerManagement.acOutFrequency)
+          .setTo(Some(frequency))
+          .modify(_.powerManagement.acOutFrequencyLastUpdate)
+          .setTo(Some(timestamp))
+        stateWithFrequency.powerManagement.production.powerProduced match
+          case Some(powerProduced)
+              if powerProduced.isFinite && powerProduced >= 0f =>
+            updateProduction(
+              stateWithFrequency,
+              powerProduced,
+              frequency,
+              timestamp
+            )
+          case _ =>
+            (stateWithFrequency, Set.empty)
       case Event.Victron.GridPowerReported(powerFromNetwork)
           if powerFromNetwork.isFinite =>
         (
