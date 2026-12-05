@@ -3,7 +3,6 @@ package calespiga.processor.power
 import calespiga.config.DynamicPowerProcessorConfig
 import calespiga.model.Action
 import calespiga.model.Event
-import calespiga.model.Event.Power.PowerStatusReported
 import calespiga.model.Event.System.StartupEvent
 import calespiga.model.State
 import calespiga.processor.EffectfulProcessor
@@ -119,7 +118,10 @@ object DynamicPowerProcessor {
               }
         )
 
-      case PowerStatusReported(production, _, powerFromNetwork) =>
+      case Event.Victron.SunnyBoyProducedPower(_) |
+          Event.Victron.HomeConsumptionPower(_) |
+          Event.Victron.ACOutFrequencyReported(_) |
+          Event.Victron.GridPowerReported(_) =>
         val debounceUntil = state.powerManagement.dynamic.lastCycleAt
           .map(_.plusMillis(config.debouncePeriod.toMillis))
         if (debounceUntil.exists(timestamp.isBefore)) {
@@ -129,19 +131,23 @@ object DynamicPowerProcessor {
             )
             .as((state, Set.empty))
         } else {
-          val unusedFvWatts = production
-            .map(_.powerDiscarded)
-            .filter(_ > 0f)
-            .getOrElse(math.max(0f, -powerFromNetwork))
-          val unusedFvPower = Power.ofFv(unusedFvWatts)
-          val unusedGridWatts = state.grid.availablePower.map {
-            availablePower =>
-              if (unusedFvWatts > 0f) availablePower
-              else availablePower - powerFromNetwork
-          }
-          val unusedGridPower = unusedGridWatts
-            .map(Power.ofGrid)
-            .getOrElse(Power.zero)
+          val discardedFvPower = state.powerManagement.production.powerDiscarded
+            .filter(_.isFinite)
+            .getOrElse(0f)
+            .max(0f)
+          val powerFromNetwork = state.powerManagement.powerFromNetwork
+            .filter(_.isFinite)
+            .getOrElse(0f)
+          val unusedFvPower = Power.ofFv(
+            discardedFvPower + math.max(0f, -powerFromNetwork)
+          )
+          val unusedGridWatts = state.grid.availablePower
+            .filter(_.isFinite)
+            .map { availablePower =>
+              math.max(0f, availablePower - math.max(0f, powerFromNetwork))
+            }
+            .getOrElse(0f)
+          val unusedGridPower = Power.ofGrid(unusedGridWatts)
 
           for {
             _ <- logger.info(

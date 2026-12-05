@@ -11,6 +11,7 @@ import calespiga.processor.power.dynamic.DynamicPowerConsumer
 import calespiga.processor.power.dynamic.DynamicPowerConsumer.DynamicPowerResult
 import calespiga.processor.power.dynamic.DynamicPowerConsumerStub
 import calespiga.processor.power.dynamic.Power
+import cats.implicits.*
 import com.softwaremill.quicklens.*
 import java.time.Instant
 import munit.CatsEffectSuite
@@ -30,25 +31,21 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
   ) =
     DynamicPowerProcessor(orderer, consumers, config)
 
-  private def powerStatusEvent(
-      powerAvailable: Float,
-      powerProduced: Float,
+  private def powerState(
       powerDiscarded: Float,
-      linesPower: List[Float],
-      powerFromNetwork: Float = 0f
-  ): Event.Power.PowerStatusReported =
-    Event.Power.PowerStatusReported(
-      Some(
-        Event.Power.PowerStatusReported.PowerProductionReported(
-          powerAvailable,
-          powerProduced,
-          powerDiscarded,
-          linesPower
-        )
-      ),
-      homeConsumption = 0f,
-      powerFromNetwork = powerFromNetwork
-    )
+      powerFromNetwork: Float = 0f,
+      availableGridPower: Float = 0f
+  ): State =
+    State()
+      .modify(_.powerManagement.production.powerDiscarded)
+      .setTo(Some(powerDiscarded))
+      .modify(_.powerManagement.powerFromNetwork)
+      .setTo(Some(powerFromNetwork))
+      .modify(_.grid.availablePower)
+      .setTo(Some(availableGridPower))
+
+  private val powerUpdateEvent =
+    Event.Victron.SunnyBoyProducedPower(0f)
 
   test(
     "DynamicPowerProcessor respects consumer ordering from DynamicConsumerOrderer"
@@ -85,13 +82,8 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
       processorConfig
     )
 
-    val state = State()
-    val event = powerStatusEvent(
-      powerAvailable = 100f,
-      powerProduced = 50f,
-      powerDiscarded = 30f,
-      linesPower = List.empty
-    )
+    val state = powerState(powerDiscarded = 30f)
+    val event = powerUpdateEvent
 
     processor
       .process(state, event, now)
@@ -141,14 +133,9 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
       processorConfig
     )
 
-    val state = State()
     val powerDiscarded = 30f
-    val event = powerStatusEvent(
-      powerAvailable = 100f,
-      powerProduced = 50f,
-      powerDiscarded = powerDiscarded,
-      linesPower = List.empty
-    )
+    val state = powerState(powerDiscarded = powerDiscarded)
+    val event = powerUpdateEvent
 
     processor
       .process(state, event, now)
@@ -218,14 +205,9 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
       processorConfig
     )
 
-    val state = State()
     val powerDiscarded = 25f
-    val event = powerStatusEvent(
-      powerAvailable = 100f,
-      powerProduced = 50f,
-      powerDiscarded = powerDiscarded,
-      linesPower = List.empty
-    )
+    val state = powerState(powerDiscarded = powerDiscarded)
+    val event = powerUpdateEvent
 
     processor
       .process(state, event, now)
@@ -272,13 +254,8 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
       processorConfig
     )
 
-    val state = State()
-    val event = powerStatusEvent(
-      powerAvailable = 100f,
-      powerProduced = 50f,
-      powerDiscarded = 30f,
-      linesPower = List.empty
-    )
+    val state = powerState(powerDiscarded = 30f)
+    val event = powerUpdateEvent
 
     processor
       .process(state, event, now)
@@ -331,13 +308,8 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
       processorConfig
     )
 
-    val state = State()
-    val event = powerStatusEvent(
-      powerAvailable = 100f,
-      powerProduced = 50f,
-      powerDiscarded = 30f,
-      linesPower = List.empty
-    )
+    val state = powerState(powerDiscarded = 30f)
+    val event = powerUpdateEvent
 
     processor
       .process(state, event, now)
@@ -399,14 +371,12 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
     val processor =
       getDynamicPowerProcessor(orderer, Set(consumer1), processorConfig)
 
-    val state = State().modify(_.grid.availablePower).setTo(Some(60f))
     val powerDiscarded = 30f
-    val event = powerStatusEvent(
-      powerAvailable = 100f,
-      powerProduced = 50f,
+    val state = powerState(
       powerDiscarded = powerDiscarded,
-      linesPower = List.empty
+      availableGridPower = 60f
     )
+    val event = powerUpdateEvent
 
     processor
       .process(state, event, now)
@@ -434,14 +404,12 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
     )
     val processor =
       getDynamicPowerProcessor(orderer, Set(consumer), processorConfig)
-    val state = State().modify(_.grid.availablePower).setTo(Some(60f))
-    val event = powerStatusEvent(
-      powerAvailable = 100f,
-      powerProduced = 100f,
+    val state = powerState(
       powerDiscarded = 0f,
-      linesPower = List.empty,
-      powerFromNetwork = -30f
+      powerFromNetwork = -30f,
+      availableGridPower = 60f
     )
+    val event = powerUpdateEvent
 
     processor
       .process(state, event, now)
@@ -449,6 +417,81 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
         assertEquals(
           powerOffered.head,
           Power.ofFv(30f) + Power.ofGrid(60f)
+        )
+      )
+  }
+
+  test(
+    "DynamicPowerProcessor adds grid injection to discarded FV power"
+  ) {
+    val powerOffered = ListBuffer.empty[Power]
+    val consumer = DynamicPowerConsumerStub(
+      usePowerStub = (state, power, _) => {
+        powerOffered += power
+        DynamicPowerResult(state, Set.empty, Power.zero)
+      }
+    )
+    val orderer = DynamicConsumerOrdererStub(
+      orderConsumersStub = (_, _) => Seq(consumer)
+    )
+    val processor =
+      getDynamicPowerProcessor(orderer, Set(consumer), processorConfig)
+    val state = powerState(
+      powerDiscarded = 30f,
+      powerFromNetwork = -20f,
+      availableGridPower = 60f
+    )
+
+    processor
+      .process(state, Event.Victron.GridPowerReported(-20f), now)
+      .map(_ =>
+        assertEquals(
+          powerOffered.head,
+          Power.ofFv(50f) + Power.ofGrid(60f)
+        )
+      )
+  }
+
+  test(
+    "DynamicPowerProcessor runs the same state-based cycle for all power input events"
+  ) {
+    val powerOffered = ListBuffer.empty[Power]
+    val consumer = DynamicPowerConsumerStub(
+      usePowerStub = (state, power, _) => {
+        powerOffered += power
+        DynamicPowerResult(state, Set.empty, Power.zero)
+      }
+    )
+    val orderer = DynamicConsumerOrdererStub(
+      orderConsumersStub = (_, _) => Seq(consumer)
+    )
+    val processor =
+      getDynamicPowerProcessor(orderer, Set(consumer), processorConfig)
+    val events: List[Event.EventData] = List(
+      Event.Victron.SunnyBoyProducedPower(100f),
+      Event.Victron.HomeConsumptionPower(500f),
+      Event.Victron.ACOutFrequencyReported(50f),
+      Event.Victron.GridPowerReported(20f)
+    )
+
+    events
+      .traverse_ { event =>
+        processor
+          .process(
+            powerState(
+              powerDiscarded = 10f,
+              powerFromNetwork = 20f,
+              availableGridPower = 100f
+            ),
+            event,
+            now
+          )
+          .void
+      }
+      .map(_ =>
+        assertEquals(
+          powerOffered.toList,
+          List.fill(events.size)(Power.ofFv(10f) + Power.ofGrid(80f))
         )
       )
   }
@@ -468,14 +511,12 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
     )
     val processor =
       getDynamicPowerProcessor(orderer, Set(consumer), processorConfig)
-    val state = State().modify(_.grid.availablePower).setTo(Some(60f))
-    val event = powerStatusEvent(
-      powerAvailable = 100f,
-      powerProduced = 50f,
+    val state = powerState(
       powerDiscarded = 0f,
-      linesPower = List.empty,
-      powerFromNetwork = 20f
+      powerFromNetwork = 20f,
+      availableGridPower = 60f
     )
+    val event = powerUpdateEvent
 
     processor
       .process(state, event, now)
@@ -503,14 +544,12 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
     )
     val processor =
       getDynamicPowerProcessor(orderer, Set(consumer), processorConfig)
-    val state = State().modify(_.grid.availablePower).setTo(Some(3000f))
-    val event = powerStatusEvent(
-      powerAvailable = 100f,
-      powerProduced = 100f,
+    val state = powerState(
       powerDiscarded = 0f,
-      linesPower = List.empty,
-      powerFromNetwork = 2375.5f
+      powerFromNetwork = 2375.5f,
+      availableGridPower = 3000f
     )
+    val event = powerUpdateEvent
 
     processor
       .process(state, event, now)
@@ -533,16 +572,11 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
     val processor =
       getDynamicPowerProcessor(orderer, Set.empty, processorConfig)
 
-    val state = State()
+    val state = powerState(powerDiscarded = 30f)
     val expectedState = state
       .modify(_.powerManagement.dynamic.lastCycleAt)
       .setTo(Some(now))
-    val event = powerStatusEvent(
-      powerAvailable = 100f,
-      powerProduced = 50f,
-      powerDiscarded = 30f,
-      linesPower = List.empty
-    )
+    val event = powerUpdateEvent
 
     processor
       .process(state, event, now)
@@ -745,15 +779,10 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
     val config = processorConfig.copy(debouncePeriod = 2.seconds)
     val processor =
       getDynamicPowerProcessor(orderer, Set(consumer), config)
-    val event = powerStatusEvent(
-      powerAvailable = 100f,
-      powerProduced = 50f,
-      powerDiscarded = 30f,
-      linesPower = List.empty
-    )
+    val event = powerUpdateEvent
 
     for {
-      first <- processor.process(State(), event, now)
+      first <- processor.process(powerState(30f), event, now)
       withinDebounce <- processor.process(first._1, event, now.plusSeconds(1))
       atDebounceBoundary <- processor.process(
         withinDebounce._1,
