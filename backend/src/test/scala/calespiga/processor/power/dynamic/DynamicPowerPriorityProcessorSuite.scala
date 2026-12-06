@@ -2,7 +2,6 @@ package calespiga.processor.power.dynamic
 
 import calespiga.model.Action
 import calespiga.model.Event
-import calespiga.model.Event.Power.PowerStatusReported
 import calespiga.model.State
 import com.softwaremill.quicklens.*
 import java.time.Instant
@@ -213,18 +212,7 @@ class DynamicPowerPriorityProcessorSuite extends FunSuite {
   ) {
     val initialConsumers = Seq("consumer1", consumerCode, "consumer3")
     val state = stateWithConsumers(initialConsumers)
-    val event = Event.Power.PowerStatusReported(
-      Some(
-        PowerStatusReported.PowerProductionReported(
-          powerAvailable = 100f,
-          powerProduced = 50f,
-          powerDiscarded = 30f,
-          linesPower = List.empty
-        )
-      ),
-      homeConsumption = 0f,
-      powerFromNetwork = 0f
-    )
+    val event = Event.Victron.HomeConsumptionPower(0f)
 
     val (newState, actions) = processor.process(state, event, now)
 

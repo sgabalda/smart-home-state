@@ -18,14 +18,6 @@
 #define CAR_CHARGER_PZEM_POWER_CHANGE_THRESHOLD_W 250.0
 #define MAX_PZEM_POWER_W 8000.0
 
-#define HOME_CONSUMPTION_PZEM_RX_PIN A3
-#define HOME_CONSUMPTION_PZEM_TX_PIN A4
-#define HOME_CONSUMPTION_PZEM_SERIAL_BAUD 9600
-#define HOME_CONSUMPTION_PZEM_ADDRESS 0xF8
-#define HOME_CONSUMPTION_PZEM_ENERGY_MQTT_TOPIC "casa/consum/energy"
-#define HOME_CONSUMPTION_PZEM_POWER_MQTT_TOPIC "casa/consum/power"
-#define HOME_CONSUMPTION_PZEM_POWER_CHANGE_THRESHOLD_W 250.0
-
 // temp sensors
 #define TOPIC_TEMPERATURE_ELECTRONICS "diposit1/temperature/electronics"
 #define TOPIC_TEMPERATURE_BATTERIES_CLOSET "diposit1/temperature/batteriescloset"
@@ -82,10 +74,6 @@ DallasTemperature sensors(&oneWire);
 
 SoftwareSerial carChargerPzemSerial(CAR_CHARGER_PZEM_RX_PIN, CAR_CHARGER_PZEM_TX_PIN);
 PZEM004Tv30 carChargerPzem(static_cast<Stream &>(carChargerPzemSerial), CAR_CHARGER_PZEM_ADDRESS);
-SoftwareSerial homeConsumptionPzemSerial(HOME_CONSUMPTION_PZEM_RX_PIN,
-                                         HOME_CONSUMPTION_PZEM_TX_PIN);
-PZEM004Tv30 homeConsumptionPzem(static_cast<Stream &>(homeConsumptionPzemSerial),
-                                HOME_CONSUMPTION_PZEM_ADDRESS);
 
 EthernetClient ethClient;
 PubSubClient client(ethClient);
@@ -95,9 +83,6 @@ long lastPublished = 0;
 unsigned long lastCarChargerPzemPublished = 0;
 float previousCarChargerPzemPower = 0.0;
 bool hasPreviousCarChargerPzemPower = false;
-unsigned long lastHomeConsumptionPzemPublished = 0;
-float previousHomeConsumptionPzemPower = 0.0;
-bool hasPreviousHomeConsumptionPzemPower = false;
 bool mqttEnabled = true;
 
 long lastOrder = 0; // to store the last time when an order was received
@@ -143,7 +128,6 @@ void setup() {
   Serial.begin(9600);
   sensors.begin();
   carChargerPzemSerial.begin(CAR_CHARGER_PZEM_SERIAL_BAUD);
-  homeConsumptionPzemSerial.begin(HOME_CONSUMPTION_PZEM_SERIAL_BAUD);
 
   // WARNING:  this can be removed if memory is needed, it is useful only when the addresses are
   // identified
@@ -267,14 +251,6 @@ void readAndPublishCarChargerPzem() {
                      hasPreviousCarChargerPzemPower, F("Car charger"));
 }
 
-void readAndPublishHomeConsumptionPzem() {
-  readAndPublishPzem(
-      homeConsumptionPzem, homeConsumptionPzemSerial, HOME_CONSUMPTION_PZEM_POWER_MQTT_TOPIC,
-      HOME_CONSUMPTION_PZEM_ENERGY_MQTT_TOPIC, HOME_CONSUMPTION_PZEM_POWER_CHANGE_THRESHOLD_W,
-      lastHomeConsumptionPzemPublished, previousHomeConsumptionPzemPower,
-      hasPreviousHomeConsumptionPzemPower, F("Home consumption"));
-}
-
 void checkMaxTime() {
   /*Serial.print(F("ms since last order: "));
   Serial.println(millis()-lastOrder);*/
@@ -389,7 +365,6 @@ void loop() {
     client.loop();
   }
   readAndPublishCarChargerPzem();
-  readAndPublishHomeConsumptionPzem();
   if (millis() - lastPublished > TIME_BETWEEN_DATA_PUBLISHED) {
     readTempSensors();
     lastPublished = millis();

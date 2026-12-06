@@ -2,7 +2,6 @@ package calespiga.processor.infraredStove
 
 import calespiga.config.SyncDetectorConfig
 import calespiga.model.Event
-import calespiga.model.Event.Power.PowerStatusReported
 import calespiga.model.State
 import calespiga.processor.utils.SyncDetector
 import com.softwaremill.quicklens.*
@@ -23,7 +22,6 @@ private object InfraredStoveSyncDetector {
     case Event.InfraredStove.InfraredStovePowerStatusReported(_) => true
     case Event.InfraredStove.InfraredStovePowerCommandChanged(_) => true
     case Event.System.StartupEvent                               => true
-    case _: PowerStatusReported                                  => true
     case _                                                       => false
   }
 

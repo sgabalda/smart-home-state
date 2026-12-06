@@ -3,7 +3,6 @@ package calespiga.processor.power
 import calespiga.config.DynamicPowerProcessorConfig
 import calespiga.model.Action
 import calespiga.model.Event
-import calespiga.model.Event.Power.PowerStatusReported
 import calespiga.model.Event.System.StartupEvent
 import calespiga.model.State
 import calespiga.processor.EffectfulProcessor
@@ -16,6 +15,7 @@ import com.softwaremill.quicklens.*
 import java.time.Instant
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
+import scala.concurrent.duration.FiniteDuration
 
 object DynamicPowerProcessor {
 
@@ -24,7 +24,8 @@ object DynamicPowerProcessor {
   private final case class Impl(
       consumerOrderer: DynamicConsumerOrderer,
       consumers: Set[DynamicPowerConsumer],
-      config: DynamicPowerProcessorConfig
+      config: DynamicPowerProcessorConfig,
+      acOutFrequencyMaxAge: FiniteDuration
   ) extends EffectfulProcessor {
 
     private def processDynamicPower(
@@ -97,6 +98,60 @@ object DynamicPowerProcessor {
         totalDynamicPowerUsed
       )
 
+    private val dynamicCycleScheduledId =
+      "dynamic-power-victron-cycle"
+
+    private def acOutFrequencyIsFresh(
+        state: State,
+        timestamp: Instant
+    ): Boolean =
+      state.powerManagement.acOutFrequency.exists(_.isFinite) &&
+        state.powerManagement.acOutFrequencyLastUpdate.exists { lastUpdate =>
+          val cutoff =
+            timestamp.minusMillis(acOutFrequencyMaxAge.toMillis)
+          lastUpdate.compareTo(cutoff) >= 0
+        }
+
+    private def runDynamicPower(
+        state: State,
+        timestamp: Instant
+    ): IO[(State, Set[Action])] = {
+      val discardedFvPower = state.powerManagement.production.powerDiscarded
+        .filter(_.isFinite)
+        .getOrElse(0f)
+        .max(0f)
+      val powerFromNetwork = state.powerManagement.powerFromNetwork
+        .filter(_.isFinite)
+        .getOrElse(0f)
+      val unusedFvPower = Power.ofFv(
+        discardedFvPower + math.max(0f, -powerFromNetwork)
+      )
+      val unusedGridWatts = state.grid.availablePower
+        .filter(_.isFinite)
+        .map { availablePower =>
+          math.max(0f, availablePower - math.max(0f, powerFromNetwork))
+        }
+        .getOrElse(0f)
+      val unusedGridPower = Power.ofGrid(unusedGridWatts)
+
+      for {
+        _ <- logger.info(
+          s"Starting a dynamic power cycle: unusedFvPower: $unusedFvPower, unusedGridPower: $unusedGridPower"
+        )
+        (stateAfter, actions, totalDynamicUsed) <-
+          processDynamicPower(
+            state,
+            timestamp,
+            unusedFvPower,
+            unusedGridPower
+          )
+        stateWithLastCycle = stateAfter
+          .modify(_.powerManagement.dynamic.lastCycleAt)
+          .setTo(Some(timestamp))
+        _ <- logger.info(s"Current dynamic power usage: $totalDynamicUsed")
+      } yield (stateWithLastCycle, actions)
+    }
+
     override def process(
         state: State,
         eventData: Event.EventData,
@@ -119,46 +174,75 @@ object DynamicPowerProcessor {
               }
         )
 
-      case PowerStatusReported(production, _, powerFromNetwork) =>
+      case Event.Victron.DynamicPowerCycleDue =>
+        runDynamicPower(state, timestamp)
+
+      case Event.Victron.SunnyBoyProducedPower(watts)
+          if watts.isFinite && watts >= 0f &&
+            acOutFrequencyIsFresh(state, timestamp) =>
+        val trailingCycleAction = Action.Delayed(
+          dynamicCycleScheduledId,
+          Action.SendFeedbackEvent(Event.Victron.DynamicPowerCycleDue),
+          config.debouncePeriod
+        )
         val debounceUntil = state.powerManagement.dynamic.lastCycleAt
           .map(_.plusMillis(config.debouncePeriod.toMillis))
         if (debounceUntil.exists(timestamp.isBefore)) {
           logger
             .info(
-              s"Skipping dynamic power cycle due to debounce period until $debounceUntil"
+              s"Skipping immediate dynamic power cycle due to debounce period until $debounceUntil"
             )
-            .as((state, Set.empty))
+            .as((state, Set(trailingCycleAction)))
         } else {
-          val unusedFvWatts = production
-            .map(_.powerDiscarded)
-            .filter(_ > 0f)
-            .getOrElse(math.max(0f, -powerFromNetwork))
-          val unusedFvPower = Power.ofFv(unusedFvWatts)
-          val unusedGridWatts = state.grid.availablePower.map {
-            availablePower =>
-              if (unusedFvWatts > 0f) availablePower
-              else availablePower - powerFromNetwork
+          runDynamicPower(state, timestamp).map { (nextState, actions) =>
+            (nextState, actions + trailingCycleAction)
           }
-          val unusedGridPower = unusedGridWatts
-            .map(Power.ofGrid)
-            .getOrElse(Power.zero)
+        }
 
-          for {
-            _ <- logger.info(
-              s"Starting a dynamic power cycle: unusedFvPower: $unusedFvPower, unusedGridPower: $unusedGridPower"
+      case Event.Victron.ACOutFrequencyReported(frequency)
+          if frequency.isFinite &&
+            state.powerManagement.acOutFrequencyLastUpdate.contains(
+              timestamp
+            ) =>
+        val trailingCycleAction = Action.Delayed(
+          dynamicCycleScheduledId,
+          Action.SendFeedbackEvent(Event.Victron.DynamicPowerCycleDue),
+          config.debouncePeriod
+        )
+        val debounceUntil = state.powerManagement.dynamic.lastCycleAt
+          .map(_.plusMillis(config.debouncePeriod.toMillis))
+        if (debounceUntil.exists(timestamp.isBefore)) {
+          logger
+            .info(
+              s"Skipping immediate dynamic power cycle due to debounce period until $debounceUntil"
             )
-            (stateAfter, actions, totalDynamicUsed) <-
-              processDynamicPower(
-                state,
-                timestamp,
-                unusedFvPower,
-                unusedGridPower
-              )
-            stateWithLastCycle = stateAfter
-              .modify(_.powerManagement.dynamic.lastCycleAt)
-              .setTo(Some(timestamp))
-            _ <- logger.info(s"Current dynamic power usage: $totalDynamicUsed")
-          } yield (stateWithLastCycle, actions)
+            .as((state, Set(trailingCycleAction)))
+        } else {
+          runDynamicPower(state, timestamp).map { (nextState, actions) =>
+            (nextState, actions + trailingCycleAction)
+          }
+        }
+
+      case Event.Victron.GridPowerReported(watts)
+          if watts.isFinite &&
+            state.powerManagement.powerFromNetwork.contains(watts) =>
+        val trailingCycleAction = Action.Delayed(
+          dynamicCycleScheduledId,
+          Action.SendFeedbackEvent(Event.Victron.DynamicPowerCycleDue),
+          config.debouncePeriod
+        )
+        val debounceUntil = state.powerManagement.dynamic.lastCycleAt
+          .map(_.plusMillis(config.debouncePeriod.toMillis))
+        if (debounceUntil.exists(timestamp.isBefore)) {
+          logger
+            .info(
+              s"Skipping immediate dynamic power cycle due to debounce period until $debounceUntil"
+            )
+            .as((state, Set(trailingCycleAction)))
+        } else {
+          runDynamicPower(state, timestamp).map { (nextState, actions) =>
+            (nextState, actions + trailingCycleAction)
+          }
         }
 
       case _ =>
@@ -169,7 +253,9 @@ object DynamicPowerProcessor {
   def apply(
       consumerOrderer: DynamicConsumerOrderer,
       consumers: Set[DynamicPowerConsumer],
-      config: DynamicPowerProcessorConfig
-  ): EffectfulProcessor = Impl(consumerOrderer, consumers, config)
+      config: DynamicPowerProcessorConfig,
+      acOutFrequencyMaxAge: FiniteDuration
+  ): EffectfulProcessor =
+    Impl(consumerOrderer, consumers, config, acOutFrequencyMaxAge)
 
 }

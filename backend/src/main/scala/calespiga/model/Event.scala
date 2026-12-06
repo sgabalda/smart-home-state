@@ -248,6 +248,9 @@ object Event {
     case class HomeConsumptionPower(watts: Float) extends VictronEventData
     case class SunnyBoyProducedPower(watts: Float) extends VictronEventData
     case class ACOutFrequencyReported(frequency: Float) extends VictronEventData
+    case object DynamicPowerCycleDue
+        extends FeedbackEventData
+        with VictronEventData
     case class BatteriesGlobalStatus(
         soc: Float,
         temperature: Float,
@@ -287,30 +290,6 @@ object Event {
 
   object Power {
     sealed trait PowerData extends EventData
-
-    @InputEventMqtt("casa/consum/power")
-    case class HomeConsumptionPowerReported(powerConsumed: Float)
-        extends PowerData
-
-    @InputEventMqtt("casa/consum/energy")
-    case class HomeConsumptionEnergyReported(energyWh: Float) extends PowerData
-
-    object PowerStatusReported {
-      case class PowerProductionReported(
-          powerAvailable: Float,
-          powerProduced: Float,
-          powerDiscarded: Float,
-          linesPower: List[Float]
-      )
-
-    }
-    case class PowerStatusReported(
-        production: Option[PowerStatusReported.PowerProductionReported],
-        homeConsumption: Float,
-        powerFromNetwork: Float
-    ) extends PowerData
-
-    case object PowerProductionReadingError extends PowerData
 
     // all implementations of the DynamicPowerData must be defined inside this object
     object DynamicPower {

@@ -24,7 +24,8 @@ object PowerProcessor {
             DynamicPowerProcessor(
               DynamicConsumerOrderer(),
               dynamicConsumers,
-              config.dynamicPower
+              config.dynamicPower,
+              config.powerAvailable.acOutFrequencyMaxAge
             ).andThen(DynamicPowerPriorityProcessor().toEffectful)
           )
       )
