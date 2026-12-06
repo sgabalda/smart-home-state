@@ -29,7 +29,7 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
       consumers: Set[DynamicPowerConsumer],
       config: DynamicPowerProcessorConfig
   ) =
-    DynamicPowerProcessor(orderer, consumers, config)
+    DynamicPowerProcessor(orderer, consumers, config, 5.minutes)
 
   private def powerState(
       powerDiscarded: Float,
@@ -43,9 +43,20 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
       .setTo(Some(powerFromNetwork))
       .modify(_.grid.availablePower)
       .setTo(Some(availableGridPower))
+      .modify(_.powerManagement.acOutFrequency)
+      .setTo(Some(51f))
+      .modify(_.powerManagement.acOutFrequencyLastUpdate)
+      .setTo(Some(now))
 
   private val powerUpdateEvent =
     Event.Victron.SunnyBoyProducedPower(0f)
+
+  private val trailingCycleAction =
+    Action.Delayed(
+      "dynamic-power-victron-cycle",
+      Action.SendFeedbackEvent(Event.Victron.DynamicPowerCycleDue),
+      processorConfig.debouncePeriod
+    )
 
   test(
     "DynamicPowerProcessor respects consumer ordering from DynamicConsumerOrderer"
@@ -317,7 +328,7 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
 
         assertEquals(
           actions,
-          Set[Action](action1, action2, action3, total),
+          Set[Action](action1, action2, action3, total, trailingCycleAction),
           "All actions from consumers should be aggregated"
         )
       })
@@ -491,7 +502,7 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
       .map(_ =>
         assertEquals(
           powerOffered.toList,
-          List.fill(events.size)(Power.ofFv(10f) + Power.ofGrid(80f))
+          List.fill(3)(Power.ofFv(10f) + Power.ofGrid(80f))
         )
       )
   }
@@ -593,7 +604,8 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
             Action.SetUIItemValue(
               processorConfig.dynamicFVPowerUsedItem,
               "0.0"
-            )
+            ),
+            trailingCycleAction
           ),
           "No actions should be emitted when there are no consumers"
         )
@@ -799,7 +811,96 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
         atDebounceBoundary._1.powerManagement.dynamic.lastCycleAt,
         Some(now.plusSeconds(2))
       )
-      assertEquals(withinDebounce._2, Set.empty)
+      assertEquals(withinDebounce._2, Set[Action](trailingCycleAction))
     }
+  }
+
+  test("DynamicPowerProcessor ignores invalid Victron power readings") {
+    val consumerCalls = ListBuffer.empty[Instant]
+    val consumer = DynamicPowerConsumerStub(
+      usePowerStub = (state, _, timestamp) => {
+        consumerCalls += timestamp
+        DynamicPowerResult(state, Set.empty, Power.zero)
+      }
+    )
+    val orderer = DynamicConsumerOrdererStub(
+      orderConsumersStub = (_, _) => Seq(consumer)
+    )
+    val processor =
+      getDynamicPowerProcessor(orderer, Set(consumer), processorConfig)
+
+    for {
+      negative <- processor.process(
+        powerState(30f),
+        Event.Victron.SunnyBoyProducedPower(-1f),
+        now
+      )
+      nonFinite <- processor.process(
+        negative._1,
+        Event.Victron.GridPowerReported(Float.PositiveInfinity),
+        now.plusMillis(1)
+      )
+    } yield {
+      assertEquals(consumerCalls.toList, List.empty)
+      assertEquals(negative._2, Set.empty)
+      assertEquals(nonFinite._2, Set.empty)
+    }
+  }
+
+  test("DynamicPowerProcessor ignores production when frequency is stale") {
+    val consumerCalls = ListBuffer.empty[Instant]
+    val consumer = DynamicPowerConsumerStub(
+      usePowerStub = (state, _, timestamp) => {
+        consumerCalls += timestamp
+        DynamicPowerResult(state, Set.empty, Power.zero)
+      }
+    )
+    val orderer = DynamicConsumerOrdererStub(
+      orderConsumersStub = (_, _) => Seq(consumer)
+    )
+    val processor =
+      getDynamicPowerProcessor(orderer, Set(consumer), processorConfig)
+    val staleState = powerState(30f)
+      .modify(_.powerManagement.acOutFrequencyLastUpdate)
+      .setTo(Some(now.minusSeconds(600)))
+
+    processor
+      .process(
+        staleState,
+        Event.Victron.SunnyBoyProducedPower(100f),
+        now
+      )
+      .map((_, actions) => {
+        assertEquals(consumerCalls.toList, List.empty)
+        assertEquals(actions, Set.empty)
+      })
+  }
+
+  test("DynamicPowerProcessor feedback runs the trailing burst cycle") {
+    val consumerCalls = ListBuffer.empty[Instant]
+    val consumer = DynamicPowerConsumerStub(
+      usePowerStub = (state, _, timestamp) => {
+        consumerCalls += timestamp
+        DynamicPowerResult(state, Set.empty, Power.zero)
+      }
+    )
+    val orderer = DynamicConsumerOrdererStub(
+      orderConsumersStub = (_, _) => Seq(consumer)
+    )
+    val processor =
+      getDynamicPowerProcessor(orderer, Set(consumer), processorConfig)
+    val state = powerState(30f)
+      .modify(_.powerManagement.dynamic.lastCycleAt)
+      .setTo(Some(now))
+
+    processor
+      .process(state, Event.Victron.DynamicPowerCycleDue, now.plusSeconds(1))
+      .map((newState, _) => {
+        assertEquals(consumerCalls.toList, List(now.plusSeconds(1)))
+        assertEquals(
+          newState.powerManagement.dynamic.lastCycleAt,
+          Some(now.plusSeconds(1))
+        )
+      })
   }
 }

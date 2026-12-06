@@ -248,6 +248,9 @@ object Event {
     case class HomeConsumptionPower(watts: Float) extends VictronEventData
     case class SunnyBoyProducedPower(watts: Float) extends VictronEventData
     case class ACOutFrequencyReported(frequency: Float) extends VictronEventData
+    case object DynamicPowerCycleDue
+        extends FeedbackEventData
+        with VictronEventData
     case class BatteriesGlobalStatus(
         soc: Float,
         temperature: Float,
