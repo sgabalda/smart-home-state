@@ -9,7 +9,6 @@ final case class ApplicationConfig(
     mqttConfig: MqttConfig,
     victronMqttConfig: VictronMqttConfig,
     uiConfig: UIConfig,
-    powerProduction: PowerProductionConfig,
     statePersistenceConfig: StatePersistenceConfig,
     processor: ProcessorConfig
 ) derives ConfigReader
@@ -128,7 +127,6 @@ final case class PowerEnergyTodayConfig(
 ) derives ConfigReader
 
 final case class PowerAvailableProcessorConfig(
-    periodAlarmWithError: FiniteDuration,
     periodAlarmNoProduction: FiniteDuration,
     acOutFrequencyMaxAge: FiniteDuration,
     maxPowerAvailable: Float,
@@ -278,20 +276,4 @@ final case class PondPumpConfig(
 final case class GridConfig(
     tariffItem: String,
     availablePower: Float // as there is the same power currently available for all the grid tariffs, we can configure it here
-) derives ConfigReader
-
-final case class PowerProductionConfig(
-    sunnyBoy: SunnyBoyConfig
-) derives ConfigReader
-
-final case class SunnyBoyConfig(
-    username: String,
-    password: String,
-    loginUrl: String,
-    dataUrl: String,
-    totalPowerCode: String,
-    frequencyCode: String,
-    linesCode: String,
-    serialId: String,
-    maxPowerAvailable: Float
 ) derives ConfigReader

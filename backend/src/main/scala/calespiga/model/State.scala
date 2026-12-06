@@ -319,10 +319,8 @@ object State {
       powerAvailable: Option[Float] = None,
       powerProduced: Option[Float] = None,
       powerDiscarded: Option[Float] = None,
-      linesPower: List[Float] = List.empty,
       lastUpdate: Option[java.time.Instant] = None,
-      lastProducedPower: Option[java.time.Instant] = None,
-      lastError: Option[java.time.Instant] = None
+      lastProducedPower: Option[java.time.Instant] = None
   )
   object PowerProduction {
     given Schema[PowerProduction] = Schema.derived

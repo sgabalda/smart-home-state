@@ -12,7 +12,6 @@ import scala.concurrent.duration.*
 class PowerAvailableProcessorSuite extends FunSuite {
 
   val dummyConfig = PowerAvailableProcessorConfig(
-    periodAlarmWithError = 5.minutes,
     periodAlarmNoProduction = 10.hours,
     acOutFrequencyMaxAge = 5.minutes,
     maxPowerAvailable = 10000f,
@@ -54,7 +53,6 @@ class PowerAvailableProcessorSuite extends FunSuite {
       newState.powerManagement.production.powerDiscarded,
       Some(0f)
     )
-    assertEquals(newState.powerManagement.production.linesPower, List.empty)
     assertEquals(newState.powerManagement.production.lastUpdate, Some(now))
     assertEquals(
       newState.powerManagement.production.lastProducedPower,
@@ -101,7 +99,7 @@ class PowerAvailableProcessorSuite extends FunSuite {
   }
 
   test(
-    "production reading waits for a frequency and ignores legacy power events"
+    "production reading waits for a frequency"
   ) {
     val state = State()
     val (_, noFrequencyActions) = processor.process(
@@ -109,26 +107,8 @@ class PowerAvailableProcessorSuite extends FunSuite {
       Event.Victron.SunnyBoyProducedPower(100f),
       now
     )
-    val (legacyHomeState, legacyHomeActions) = processor.process(
-      state,
-      Event.Power.HomeConsumptionPowerReported(100f),
-      now
-    )
-    val (legacyStatusState, legacyStatusActions) = processor.process(
-      state,
-      Event.Power.PowerStatusReported(
-        None,
-        homeConsumption = 100f,
-        powerFromNetwork = 10f
-      ),
-      now
-    )
-
     assertEquals(noFrequencyActions, Set.empty)
-    assertEquals(legacyHomeState, state)
-    assertEquals(legacyHomeActions, Set.empty)
-    assertEquals(legacyStatusState, state)
-    assertEquals(legacyStatusActions, Set.empty)
+    assertEquals(state.powerManagement.production.powerProduced, None)
   }
 
   test(
@@ -379,8 +359,6 @@ class PowerAvailableProcessorSuite extends FunSuite {
       .setTo(Some(75.0f))
       .modify(_.powerManagement.production.powerDiscarded)
       .setTo(Some(25.0f))
-      .modify(_.powerManagement.production.lastError)
-      .setTo(Some(now))
 
     val event = Event.System.StartupEvent
     val (newState, actions) = processor.process(state, event, now)
@@ -401,12 +379,6 @@ class PowerAvailableProcessorSuite extends FunSuite {
       None,
       "powerDiscarded should be reset to None"
     )
-    assertEquals(
-      newState.powerManagement.production.lastError,
-      None,
-      "lastError should be reset to None"
-    )
-
     // Check that UI items are updated to 0 or OK
     assert(
       actions.contains(
@@ -443,168 +415,16 @@ class PowerAvailableProcessorSuite extends FunSuite {
   }
 
   test(
-    "PowerProductionReadingError with no previous error sets lastError and updates UI with temporary error status"
+    "Successful production reading sets status to OK"
   ) {
-    val state = State()
-      .modify(_.powerManagement.production.powerAvailable)
-      .setTo(Some(100.0f))
-      .modify(_.powerManagement.production.powerProduced)
-      .setTo(Some(75.0f))
-      .modify(_.powerManagement.production.powerDiscarded)
-      .setTo(Some(25.0f))
-    val event = Event.Power.PowerProductionReadingError
-    val (newState, actions) = processor.process(state, event, now)
-
-    assertEquals(
-      newState.powerManagement.production.lastError,
-      Some(now),
-      "lastError should be set to current timestamp"
-    )
-
-    assertEquals(
-      newState.powerManagement.production.powerAvailable,
-      None,
-      "powerAvailable should be set to None"
-    )
-
-    assertEquals(
-      newState.powerManagement.production.powerProduced,
-      None,
-      "powerProduced should be set to None"
-    )
-
-    assertEquals(
-      newState.powerManagement.production.powerDiscarded,
-      None,
-      "powerDiscarded should be set to None"
-    )
-
-    assert(
-      actions.contains(
-        Action.SetUIItemValue(dummyConfig.powerAvailableItem, "0")
-      ),
-      "Should set powerAvailableItem to 0"
-    )
-
-    assert(
-      actions.contains(
-        Action.SetUIItemValue(dummyConfig.powerProducedItem, "0")
-      ),
-      "Should set powerProducedItem to 0"
-    )
-
-    assert(
-      actions.contains(
-        Action.SetUIItemValue(dummyConfig.powerDiscardedItem, "0")
-      ),
-      "Should set powerDiscardedItem to 0"
-    )
-
-    assert(
-      actions.contains(
-        Action.SetUIItemValue(
-          dummyConfig.readingsStatusItem,
-          PowerAvailableProcessor.STATUS_TEMPORARY_ERROR
-        )
-      ),
-      "Should set readingsStatusItem to temporary error status"
-    )
-
-    assertEquals(actions.size, 4, "Should emit exactly 4 UI update actions")
-  }
-
-  test(
-    "PowerProductionReadingError within alarm period does not send notification"
-  ) {
-    val errorTimestamp = Instant.parse("2023-08-17T09:57:00Z")
-    val state = State()
-      .modify(_.powerManagement.production.lastError)
-      .setTo(Some(errorTimestamp))
-
-    val event = Event.Power.PowerProductionReadingError
-    val (newState, actions) = processor.process(state, event, now)
-
-    assertEquals(
-      newState.powerManagement.production.lastError,
-      Some(errorTimestamp),
-      "lastError should remain unchanged"
-    )
-
-    assertEquals(
-      actions.size,
-      0,
-      "Should not emit any actions when error is within alarm period"
-    )
-  }
-
-  test(
-    "PowerProductionReadingError after alarm period sends notification and updates status to continuous error"
-  ) {
-    val errorTimestamp = Instant.parse("2023-08-17T09:54:59Z")
-    val state = State()
-      .modify(_.powerManagement.production.lastError)
-      .setTo(Some(errorTimestamp))
-
-    val event = Event.Power.PowerProductionReadingError
-    val (newState, actions) = processor.process(state, event, now)
-
-    assertEquals(
-      newState.powerManagement.production.lastError,
-      Some(errorTimestamp),
-      "lastError should remain unchanged"
-    )
-
-    val notificationAction = actions.find {
-      case Action.SendNotification(id, _, _)
-          if id == PowerAvailableProcessor.ALERT_READING_ERROR =>
-        true
-      case _ => false
-    }
-
-    assert(
-      notificationAction.isDefined,
-      s"Should contain notification action with id ${PowerAvailableProcessor.ALERT_READING_ERROR}"
-    )
-
-    assert(
-      actions.contains(
-        Action.SetUIItemValue(
-          dummyConfig.readingsStatusItem,
-          PowerAvailableProcessor.STATUS_CONTINUOUS_ERROR
-        )
-      ),
-      "Should set readingsStatusItem to continuous error status"
-    )
-
-    assertEquals(
-      actions.size,
-      2,
-      "Should emit notification and status update actions"
-    )
-  }
-
-  test(
-    "SunnyBoyProducedPower after previous error clears lastError and sets status to OK"
-  ) {
-    val errorTimestamp = Instant.parse("2023-08-17T09:30:00Z")
-    val state = State()
-      .modify(_.powerManagement.production.lastError)
-      .setTo(Some(errorTimestamp))
-
     val powerProduced = 75.3f
-    val stateWithError = state
+    val stateWithFrequency = State()
       .modify(_.powerManagement.acOutFrequency)
       .setTo(Some(51f))
       .modify(_.powerManagement.acOutFrequencyLastUpdate)
       .setTo(Some(now))
     val event = Event.Victron.SunnyBoyProducedPower(powerProduced)
-    val (newState, actions) = processor.process(stateWithError, event, now)
-
-    assertEquals(
-      newState.powerManagement.production.lastError,
-      None,
-      "lastError should be cleared after successful reading"
-    )
+    val (newState, actions) = processor.process(stateWithFrequency, event, now)
 
     assertEquals(
       newState.powerManagement.production.powerAvailable,

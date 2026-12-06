@@ -1,7 +1,6 @@
 package calespiga
 
 import calespiga.model.Action
-import calespiga.model.Event
 import cats.effect.IO
 import cats.effect.Resource
 import cats.effect.ResourceIO
@@ -24,15 +23,11 @@ object ErrorManager {
 
   sealed trait Error
 
-  case class ErrorWithEvent(event: Event.EventData, error: Error.SpecificError)
-      extends Error
-
   object Error {
     sealed trait SpecificError extends Error
     case class MqttInputError(throwable: Throwable, topic: String)
         extends SpecificError
     case class OpenHabInputError(throwable: Throwable) extends SpecificError
-    case class PowerInputError(throwable: Throwable) extends SpecificError
     case class ExecutionError(throwable: Throwable, action: Action)
         extends SpecificError
 
@@ -75,18 +70,12 @@ object ErrorManager {
           logger.error(error)(
             s"Error updating state file $path: ${error.getMessage}"
           )
-        case calespiga.ErrorManager.Error.PowerInputError(error) =>
-          logger.error(error)(
-            s"Error getting power produced data: ${error.getMessage}"
-          )
       }
 
-    override def manageError(error: Error): IO[Unit] = error match {
-      case calespiga.ErrorManager.ErrorWithEvent(_, specificError) =>
-        manageSpecificError(specificError)
-      case other: Error.SpecificError =>
-        manageSpecificError(other)
-    }
+    override def manageError(error: Error): IO[Unit] =
+      error match
+        case specificError: Error.SpecificError =>
+          manageSpecificError(specificError)
   }
 
   def apply(): ResourceIO[ErrorManager] = Resource.pure(Impl())

@@ -3,7 +3,6 @@ package calespiga
 import calespiga.config.MqttConfig
 import calespiga.config.OpenHabConfig
 import calespiga.config.StatePersistenceConfig
-import calespiga.config.SunnyBoyConfig
 import calespiga.config.VictronMqttConfig
 import calespiga.model.State
 import calespiga.mqtt.Consumer
@@ -11,9 +10,6 @@ import calespiga.mqtt.Producer
 import calespiga.mqtt.victron.VictronMqttConsumer
 import calespiga.openhab.APIClient
 import calespiga.persistence.StatePersistence
-import calespiga.power.PowerDataSource.PowerProductionOnRequestProvider
-import calespiga.power.sunnyBoy.SunnyBoyAPIClient
-import calespiga.power.sunnyBoy.SunnyBoyDecoder
 import cats.effect.IO
 import cats.effect.Ref
 import cats.effect.ResourceIO
@@ -48,10 +44,6 @@ trait ExternalInterfaces {
       currentStateRef: Ref[IO, Option[State]],
       healthCheck: HealthStatusManager.HealthComponentManager
   ): ResourceIO[StatePersistence]
-
-  def sunnyBoyApiClient(
-      config: SunnyBoyConfig
-  ): ResourceIO[PowerProductionOnRequestProvider]
 }
 
 object DefaultExternalInterfaces extends ExternalInterfaces {
@@ -89,9 +81,4 @@ object DefaultExternalInterfaces extends ExternalInterfaces {
       healthCheck: HealthStatusManager.HealthComponentManager
   ): ResourceIO[StatePersistence] =
     StatePersistence(config, errorManager, currentStateRef, healthCheck)
-
-  override def sunnyBoyApiClient(
-      config: SunnyBoyConfig
-  ): ResourceIO[PowerProductionOnRequestProvider] =
-    SunnyBoyAPIClient(config, SunnyBoyDecoder(config))
 }

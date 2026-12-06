@@ -3,7 +3,6 @@ package calespiga.processor.power
 import calespiga.config.PowerAvailableProcessorConfig
 import calespiga.model.Action
 import calespiga.model.Event
-import calespiga.model.Event.Power.PowerProductionReadingError
 import calespiga.model.Event.System.StartupEvent
 import calespiga.model.State
 import calespiga.processor.SingleProcessor
@@ -13,12 +12,9 @@ import java.time.ZoneId
 
 object PowerAvailableProcessor {
 
-  val ALERT_READING_ERROR = "power-available-reading-error"
   val ALERT_NO_PRODUCTION_IN_HOURS_ID = "power-available-no-production-hours"
 
   val STATUS_OK = "OK"
-  val STATUS_TEMPORARY_ERROR = "Error temporal..."
-  val STATUS_CONTINUOUS_ERROR = "Error continuat"
 
   private final case class Impl(
       config: PowerAvailableProcessorConfig,
@@ -118,8 +114,6 @@ object PowerAvailableProcessor {
         .setTo(Some(powerProduced))
         .modify(_.powerManagement.production.powerDiscarded)
         .setTo(Some(powerDiscarded))
-        .modify(_.powerManagement.production.lastError)
-        .setTo(None)
         .modify(_.powerManagement.production.lastUpdate)
         .setTo(Some(timestamp))
         .modify(_.powerManagement.production.lastProducedPower)
@@ -171,8 +165,6 @@ object PowerAvailableProcessor {
             .modify(_.powerManagement.acOutFrequency)
             .setTo(None)
             .modify(_.powerManagement.acOutFrequencyLastUpdate)
-            .setTo(None)
-            .modify(_.powerManagement.production.lastError)
             .setTo(None),
           updateUIItemActions(0f, 0f, 0f) ++
             homeConsumptionUIActions(0f) ++
@@ -224,48 +216,6 @@ object PowerAvailableProcessor {
             .setTo(Some(powerFromNetwork)),
           networkPowerUIActions(powerFromNetwork)
         )
-      case PowerProductionReadingError =>
-        state.powerManagement.production.lastError match
-          case Some(errorHappened)
-              if (timestamp
-                .minusMillis(config.periodAlarmWithError.toMillis)
-                .isAfter(errorHappened)) =>
-            // Send a new notification
-            (
-              state,
-              Set(
-                Action.SendNotification(
-                  ALERT_READING_ERROR,
-                  s"Hi ha error en la lectura de la potència produïda",
-                  None
-                ),
-                Action.SetUIItemValue(
-                  config.readingsStatusItem,
-                  STATUS_CONTINUOUS_ERROR
-                )
-              )
-            )
-          case Some(value) =>
-            // error already recorded, but not enough time to send a new notification
-            (state, Set.empty)
-          case None =>
-            val newState = state
-              .modify(_.powerManagement.production.powerAvailable)
-              .setTo(None)
-              .modify(_.powerManagement.production.powerProduced)
-              .setTo(None)
-              .modify(_.powerManagement.production.powerDiscarded)
-              .setTo(None)
-              .modify(_.powerManagement.production.lastError)
-              .setTo(Some(timestamp))
-            (
-              newState,
-              updateUIItemActions(0f, 0f, 0f) +
-                Action.SetUIItemValue(
-                  config.readingsStatusItem,
-                  STATUS_TEMPORARY_ERROR
-                )
-            )
       case _ =>
         (state, Set.empty)
   }

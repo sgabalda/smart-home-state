@@ -6,9 +6,7 @@ import calespiga.executor.Executor
 import calespiga.executor.ScheduledExecutor
 import calespiga.http.Endpoints
 import calespiga.model.Event
-import calespiga.model.Event.EventData
 import calespiga.model.Event.FeedbackEventData
-import calespiga.model.Event.Power.HomeConsumptionPowerReported
 import calespiga.model.State
 import calespiga.mqtt.ActionToMqttProducer
 import calespiga.mqtt.InputTopicsManager
@@ -16,7 +14,6 @@ import calespiga.mqtt.MqttToEventInputProcessor
 import calespiga.mqtt.victron.VictronManager
 import calespiga.mqtt.victron.VictronMessagesConverter
 import calespiga.persistence.StatePersistence
-import calespiga.power.PowerDataSource
 import calespiga.processor.StateProcessor
 import calespiga.processor.grid.GridTariffSource
 import calespiga.ui.UserInterfaceManager
@@ -119,15 +116,10 @@ object AppResources {
         zoneId
       )
       _ <- Endpoints(stateRef, healthStatusManager, appConfig.httpServerConfig)
-      sunnyBoy <- externalInterfaces.sunnyBoyApiClient(
-        appConfig.powerProduction.sunnyBoy
-      )
-      powerSource = PowerDataSource(sunnyBoy)
       tariffSource = GridTariffSource(zoneId)
       inputStream = buildInputStream(
         mqttInputProcessor,
         userInterfaceManager,
-        powerSource,
         tariffSource,
         victronManager,
         feedbackQueue,
@@ -147,27 +139,14 @@ object AppResources {
   private def buildInputStream(
       mqttInputProcessor: MqttToEventInputProcessor,
       userInterfaceManager: UserInterfaceManager,
-      powerDataSource: PowerDataSource,
       gridTariffSource: GridTariffSource,
       victronManager: VictronManager,
       feedbackQueue: Queue[IO, FeedbackEventData],
       errorManager: ErrorManager
   ): Stream[IO, Event] = {
-    val mqttEvents: Stream[IO, Either[ErrorManager.Error, EventData]] =
-      mqttInputProcessor.inputEventsStream.flatMap {
-        case Left(error) =>
-          Stream.emit(Left(error))
-        case Right(homeConsumption: HomeConsumptionPowerReported) =>
-          Stream.emit(Right(homeConsumption)) ++
-            Stream
-              .eval(powerDataSource.getEnergyProductionInfo(homeConsumption))
-              .map(_.map(powerStatus => powerStatus: EventData))
-        case Right(event) =>
-          Stream.emit(Right(event))
-      }
 
     (Stream.emit(Right(Event.System.StartupEvent)) ++
-      mqttEvents
+      mqttInputProcessor.inputEventsStream
         .merge(
           userInterfaceManager.userInputEventsStream
         )
@@ -182,12 +161,7 @@ object AppResources {
         .merge(victronManager.inputEventsStream))
       .evalMapFilter {
         case Left(value) =>
-          value match
-            case ErrorManager.ErrorWithEvent(value, error) =>
-              errorManager.manageError(error) *>
-                IO.realTimeInstant.map(instant => Some(Event(instant, value)))
-            case otherError =>
-              errorManager.manageError(otherError).as(None)
+          errorManager.manageError(value).as(None)
         case Right(value) =>
           IO.realTimeInstant.map(instant => Some(Event(instant, value)))
       }
