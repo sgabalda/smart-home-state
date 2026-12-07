@@ -58,10 +58,17 @@ object VictronMessagesConverter {
       config.batteriesTopic.replace("{portalId}", config.portalId)
     val acOutFrequencyTopic =
       config.acOutFrequencyTopic.replace("{portalId}", config.portalId)
+    val gridSetpointTopic =
+      config.gridSetpointWriteTopic
+        .replace("{portalId}", config.portalId)
+        .replaceFirst("^W", "N")
     Impl(
       Map(
         gridPowerTopic -> valueDecoder(
           Event.Victron.GridPowerReported.apply
+        ),
+        gridSetpointTopic -> valueDecoder(
+          Event.Victron.GridSetpointReported.apply
         ),
         homeConsumptionPowerTopic -> valueDecoder(
           Event.Victron.HomeConsumptionPower.apply

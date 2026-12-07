@@ -40,6 +40,18 @@ class VictronMessagesConverterSuite extends FunSuite {
     )
   }
 
+  test("decodes grid setpoint reading messages") {
+    val message = VictronMqttMessage(
+      "N/portal-123/settings/0/Settings/CGwacs/AcPowerSetPoint",
+      """{"value":500}"""
+    )
+
+    assertEquals(
+      converter.convert(message),
+      Right(Event.Victron.GridSetpointReported(500f))
+    )
+  }
+
   test("decodes home consumption power messages") {
     val message = VictronMqttMessage(
       "N/portal-123/system/0/Ac/ConsumptionOnOutput/L1/Power",
@@ -100,6 +112,7 @@ class VictronMessagesConverterSuite extends FunSuite {
       converter.topics,
       Set(
         "N/portal-123/system/0/Ac/Grid/L1/Power",
+        "N/portal-123/settings/0/Settings/CGwacs/AcPowerSetPoint",
         "N/portal-123/system/0/Ac/ConsumptionOnOutput/L1/Power",
         "N/portal-123/pvinverter/20/Ac/Power",
         "N/portal-123/vebus/275/Ac/Out/L1/F",

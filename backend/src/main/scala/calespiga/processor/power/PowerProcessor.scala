@@ -15,6 +15,7 @@ object PowerProcessor {
       dynamicConsumers: Set[DynamicPowerConsumer]
   ): EffectfulProcessor =
     ACOutFrequencyProcessor(config.acOutFrequencyItem).toEffectful
+      .andThen(GridSetpointProcessor(config.gridSetpointItem).toEffectful)
       .andThen(
         PowerAvailableProcessor(config.powerAvailable, zoneId).toEffectful
       )

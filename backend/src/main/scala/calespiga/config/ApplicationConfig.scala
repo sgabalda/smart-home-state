@@ -111,7 +111,8 @@ final case class PowerProcessorConfig(
     powerAvailable: PowerAvailableProcessorConfig,
     energyToday: PowerEnergyTodayConfig,
     dynamicPower: DynamicPowerProcessorConfig,
-    acOutFrequencyItem: String
+    acOutFrequencyItem: String,
+    gridSetpointItem: String
 ) derives ConfigReader
 
 final case class PowerEnergyTodayConfig(

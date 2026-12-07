@@ -252,6 +252,7 @@ object State {
       dynamic: DynamicPower = DynamicPower(),
       homeConsumption: Option[Float] = None,
       powerFromNetwork: Option[Float] = None,
+      gridSetpoint: Option[Float] = None,
       acOutFrequency: Option[Float] = None,
       acOutFrequencyLastUpdate: Option[java.time.Instant] = None,
       energyToday: PowerEnergyToday = PowerEnergyToday()
@@ -271,6 +272,7 @@ object State {
           cursor.getOrElse[Option[Float]]("homeConsumption")(None)
         powerFromNetwork <-
           cursor.getOrElse[Option[Float]]("powerFromNetwork")(None)
+        gridSetpoint <- cursor.getOrElse[Option[Float]]("gridSetpoint")(None)
         acOutFrequency <-
           cursor.getOrElse[Option[Float]]("acOutFrequency")(None)
         acOutFrequencyLastUpdate <-
@@ -287,6 +289,7 @@ object State {
         dynamic,
         homeConsumption,
         powerFromNetwork,
+        gridSetpoint,
         acOutFrequency,
         acOutFrequencyLastUpdate,
         energyToday

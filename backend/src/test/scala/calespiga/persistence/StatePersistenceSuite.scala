@@ -27,7 +27,10 @@ class StatePersistenceSuite extends CatsEffectSuite {
   )
 
   private val someState: State = State(
-    powerManagement = State.PowerManagement(acOutFrequency = Some(50.0f)),
+    powerManagement = State.PowerManagement(
+      acOutFrequency = Some(50.0f),
+      gridSetpoint = Some(500.0f)
+    ),
     temperatures = State.Temperatures(
       externalTemperature = Some(20.0),
       electronicsTemperature = Some(40.0),
