@@ -14,10 +14,16 @@ trait VictronManager {
 object VictronManager {
 
   private final case class Impl(
-      events: Stream[IO, Either[ErrorManager.Error, VictronEventData]]
+      producer: VictronMqttProducer,
+      consumer: VictronMqttConsumer,
+      converter: VictronMessagesConverter
   ) extends VictronManager {
     override def inputEventsStream
-        : Stream[IO, Either[ErrorManager.Error, VictronEventData]] = events
+        : Stream[IO, Either[ErrorManager.Error, VictronEventData]] =
+      convertMessages(
+        consumer.startConsumer(),
+        converter
+      )
   }
 
   private def convertMessages(
@@ -33,12 +39,9 @@ object VictronManager {
 
   def apply(
       consumer: VictronMqttConsumer,
+      producer: VictronMqttProducer,
       converter: VictronMessagesConverter
   ): VictronManager = {
-    val events = convertMessages(
-      consumer.startConsumer(),
-      converter
-    )
-    Impl(events)
+    Impl(producer, consumer, converter)
   }
 }

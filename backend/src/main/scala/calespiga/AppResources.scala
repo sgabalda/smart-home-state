@@ -63,7 +63,7 @@ object AppResources {
       )
       victronMessagesConverter =
         VictronMessagesConverter(appConfig.victronMqttConfig)
-      victronMqttConsumer <- externalInterfaces.victronMqttConsumer(
+      victronMqttClient <- externalInterfaces.victronMqttClient(
         appConfig.victronMqttConfig,
         victronMessagesConverter.topics,
         healthStatusManager.componentHealthManager(
@@ -71,7 +71,11 @@ object AppResources {
         )
       )
       victronManager =
-        VictronManager(victronMqttConsumer, victronMessagesConverter)
+        VictronManager(
+          victronMqttClient,
+          victronMqttClient,
+          victronMessagesConverter
+        )
       mqttInputProcessor = MqttToEventInputProcessor(
         mqttConsumer,
         inputTopicsManager.inputTopicsConversions

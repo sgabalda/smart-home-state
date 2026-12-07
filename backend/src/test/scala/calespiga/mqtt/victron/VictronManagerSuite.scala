@@ -16,6 +16,11 @@ class VictronManagerSuite extends CatsEffectSuite {
         Stream.emits(messages).covary[IO]
     }
 
+  private val producer: VictronMqttProducer = new VictronMqttProducer {
+    override def publish(topic: String, payload: Vector[Byte]): IO[Unit] =
+      IO.unit
+  }
+
   private final class StubConverter(
       results: Map[String, Either[Throwable, VictronEventData]]
   ) extends VictronMessagesConverter {
@@ -51,7 +56,7 @@ class VictronManagerSuite extends CatsEffectSuite {
       )
     )
     val manager =
-      VictronManager(consumer(firstMessage, secondMessage), converter)
+      VictronManager(consumer(firstMessage, secondMessage), producer, converter)
 
     manager.inputEventsStream.compile.toList.map { events =>
       assertEquals(
@@ -68,7 +73,7 @@ class VictronManagerSuite extends CatsEffectSuite {
   test("wraps converter errors with the message topic") {
     val message = VictronMqttMessage("N/portal-123/unhandled", "payload")
     val converter = new StubConverter(Map.empty)
-    val manager = VictronManager(consumer(message), converter)
+    val manager = VictronManager(consumer(message), producer, converter)
 
     manager.inputEventsStream.compile.last.map {
       case Some(
