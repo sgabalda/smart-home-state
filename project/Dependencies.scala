@@ -12,7 +12,7 @@ object Dependencies {
 
     val http4s = "0.23.39"
 
-    val http4s_netty = "0.7.4"
+    val http4s_netty = "0.7.5"
 
     val janino = "3.1.12"
 
