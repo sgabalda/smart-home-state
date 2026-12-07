@@ -40,6 +40,7 @@ final case class VictronMqttConfig(
     sunnyBoyProducedPowerTopic: String,
     batteriesTopic: String,
     acOutFrequencyTopic: String,
+    gridSetpointWriteTopic: String,
     clientId: String,
     keepAlive: Int,
     username: String,
@@ -110,7 +111,8 @@ final case class PowerProcessorConfig(
     powerAvailable: PowerAvailableProcessorConfig,
     energyToday: PowerEnergyTodayConfig,
     dynamicPower: DynamicPowerProcessorConfig,
-    acOutFrequencyItem: String
+    acOutFrequencyItem: String,
+    gridSetpointItem: String
 ) derives ConfigReader
 
 final case class PowerEnergyTodayConfig(
@@ -140,7 +142,8 @@ final case class PowerAvailableProcessorConfig(
 
 final case class DynamicPowerProcessorConfig(
     dynamicFVPowerUsedItem: String,
-    debouncePeriod: FiniteDuration
+    debouncePeriod: FiniteDuration,
+    gridSetpointChangeWindowWatts: Float
 ) derives ConfigReader
 
 final case class TemperatureFansConfig(

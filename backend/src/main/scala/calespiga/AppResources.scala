@@ -63,7 +63,7 @@ object AppResources {
       )
       victronMessagesConverter =
         VictronMessagesConverter(appConfig.victronMqttConfig)
-      victronMqttConsumer <- externalInterfaces.victronMqttConsumer(
+      victronMqttClient <- externalInterfaces.victronMqttClient(
         appConfig.victronMqttConfig,
         victronMessagesConverter.topics,
         healthStatusManager.componentHealthManager(
@@ -71,7 +71,12 @@ object AppResources {
         )
       )
       victronManager =
-        VictronManager(victronMqttConsumer, victronMessagesConverter)
+        VictronManager(
+          victronMqttClient,
+          victronMqttClient,
+          victronMessagesConverter,
+          appConfig.victronMqttConfig
+        )
       mqttInputProcessor = MqttToEventInputProcessor(
         mqttConsumer,
         inputTopicsManager.inputTopicsConversions
@@ -113,7 +118,8 @@ object AppResources {
       zoneId = ZoneId.of(appConfig.system.timezone)
       processor = StateProcessor(
         appConfig.processor,
-        zoneId
+        zoneId,
+        victronManager
       )
       _ <- Endpoints(stateRef, healthStatusManager, appConfig.httpServerConfig)
       tariffSource = GridTariffSource(zoneId)

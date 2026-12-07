@@ -17,6 +17,8 @@ class VictronMessagesConverterSuite extends FunSuite {
     sunnyBoyProducedPowerTopic = "N/{portalId}/pvinverter/20/Ac/Power",
     batteriesTopic = "N/{portalId}/system/0/Batteries",
     acOutFrequencyTopic = "N/{portalId}/vebus/275/Ac/Out/L1/F",
+    gridSetpointWriteTopic =
+      "W/{portalId}/settings/0/Settings/CGwacs/AcPowerSetPoint",
     clientId = "test-client",
     keepAlive = 30,
     username = "user",
@@ -35,6 +37,18 @@ class VictronMessagesConverterSuite extends FunSuite {
     assertEquals(
       converter.convert(message),
       Right(Event.Victron.GridPowerReported(523f))
+    )
+  }
+
+  test("decodes grid setpoint reading messages") {
+    val message = VictronMqttMessage(
+      "N/portal-123/settings/0/Settings/CGwacs/AcPowerSetPoint",
+      """{"value":500}"""
+    )
+
+    assertEquals(
+      converter.convert(message),
+      Right(Event.Victron.GridSetpointReported(500f))
     )
   }
 
@@ -98,6 +112,7 @@ class VictronMessagesConverterSuite extends FunSuite {
       converter.topics,
       Set(
         "N/portal-123/system/0/Ac/Grid/L1/Power",
+        "N/portal-123/settings/0/Settings/CGwacs/AcPowerSetPoint",
         "N/portal-123/system/0/Ac/ConsumptionOnOutput/L1/Power",
         "N/portal-123/pvinverter/20/Ac/Power",
         "N/portal-123/vebus/275/Ac/Out/L1/F",

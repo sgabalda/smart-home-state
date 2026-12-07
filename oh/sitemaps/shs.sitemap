@@ -13,6 +13,7 @@ sitemap default label="Ca l'espiga" {
             Text item=PotenciaConsumCasaSHS icon="power" label="Consum casa: [%.0f W]"
             Text item=PotenciaConsumCasaEnergiaAvuiSHS icon="energy" label="Energia consumida casa avui: [%.3f kWh]"
             Text item=PotenciaXarxaSHS icon="electric_tower" label="Xarxa (+ consumida / - injectada): [%.0f W]"
+            Text item=PotenciaSetpointXarxaSHS icon="electric_tower" label="Potència objectiu xarxa: [%.0f W]"
             Text item=PotenciaFrequenciaLiniaSHS icon="line" label="Freqüència línia AC: [%.2f Hz]"
             Text item=PotenciaDinamicaFVSHS icon="power" label="Potència dinàmica FV: [%.0f W]"
         }

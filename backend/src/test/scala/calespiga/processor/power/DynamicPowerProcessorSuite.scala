@@ -1,9 +1,12 @@
 package calespiga.processor.power
 
+import calespiga.ErrorManager
 import calespiga.config.DynamicPowerProcessorConfig
 import calespiga.model.Action
 import calespiga.model.Event
+import calespiga.model.Event.Victron.VictronEventData
 import calespiga.model.State
+import calespiga.mqtt.victron.VictronManager
 import calespiga.processor.ProcessorConfigHelper
 import calespiga.processor.power.dynamic.DynamicConsumerOrderer
 import calespiga.processor.power.dynamic.DynamicConsumerOrdererStub
@@ -11,8 +14,10 @@ import calespiga.processor.power.dynamic.DynamicPowerConsumer
 import calespiga.processor.power.dynamic.DynamicPowerConsumer.DynamicPowerResult
 import calespiga.processor.power.dynamic.DynamicPowerConsumerStub
 import calespiga.processor.power.dynamic.Power
+import cats.effect.IO
 import cats.implicits.*
 import com.softwaremill.quicklens.*
+import fs2.Stream
 import java.time.Instant
 import munit.CatsEffectSuite
 import scala.collection.mutable.ListBuffer
@@ -24,12 +29,32 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
 
   val processorConfig = ProcessorConfigHelper.dynamicPowerProcessorConfig
 
+  private final class StubVictronManager extends VictronManager {
+    var setGridSetpointCalls = List.empty[Float]
+
+    override def inputEventsStream
+        : Stream[IO, Either[ErrorManager.Error, VictronEventData]] =
+      Stream.empty
+
+    override def setGridSetpoint(value: Float): IO[Unit] =
+      IO {
+        setGridSetpointCalls = setGridSetpointCalls :+ value
+      }
+  }
+
   private def getDynamicPowerProcessor(
       orderer: DynamicConsumerOrderer,
       consumers: Set[DynamicPowerConsumer],
-      config: DynamicPowerProcessorConfig
+      config: DynamicPowerProcessorConfig,
+      victronManager: VictronManager = new StubVictronManager
   ) =
-    DynamicPowerProcessor(orderer, consumers, config, 5.minutes)
+    DynamicPowerProcessor(
+      orderer,
+      consumers,
+      config,
+      5.minutes,
+      victronManager
+    )
 
   private def powerState(
       powerDiscarded: Float,
@@ -105,6 +130,108 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
           "Consumers should be called in the order returned by DynamicConsumerOrderer"
         )
       )
+  }
+
+  test("sets grid setpoint when the allocation needs grid power") {
+    val manager = new StubVictronManager
+    val consumer = DynamicPowerConsumerStub(
+      usePowerStub = (state, _, _) =>
+        DynamicPowerResult(state, Set.empty, Power.ofGrid(500f))
+    )
+    val processor = getDynamicPowerProcessor(
+      DynamicConsumerOrdererStub(),
+      Set(consumer),
+      processorConfig,
+      manager
+    )
+
+    processor
+      .process(
+        powerState(powerDiscarded = 0f, availableGridPower = 1000f),
+        Event.Victron.DynamicPowerCycleDue,
+        now
+      )
+      .map(_ => assertEquals(manager.setGridSetpointCalls, List(500f)))
+  }
+
+  test("does not change grid setpoint within the configured window") {
+    val manager = new StubVictronManager
+    val consumer = DynamicPowerConsumerStub(
+      usePowerStub = (state, _, _) =>
+        DynamicPowerResult(state, Set.empty, Power.ofGrid(500f))
+    )
+    val processor = getDynamicPowerProcessor(
+      DynamicConsumerOrdererStub(),
+      Set(consumer),
+      processorConfig,
+      manager
+    )
+    val state = powerState(
+      powerDiscarded = 0f,
+      availableGridPower = 1000f
+    ).modify(_.powerManagement.gridSetpoint).setTo(Some(400f))
+
+    processor
+      .process(state, Event.Victron.DynamicPowerCycleDue, now)
+      .map(_ => assertEquals(manager.setGridSetpointCalls, Nil))
+  }
+
+  test("changes grid setpoint when the difference exceeds the window") {
+    val manager = new StubVictronManager
+    val consumer = DynamicPowerConsumerStub(
+      usePowerStub = (state, _, _) =>
+        DynamicPowerResult(state, Set.empty, Power.ofGrid(500f))
+    )
+    val processor = getDynamicPowerProcessor(
+      DynamicConsumerOrdererStub(),
+      Set(consumer),
+      processorConfig,
+      manager
+    )
+    val state = powerState(
+      powerDiscarded = 0f,
+      availableGridPower = 1000f
+    ).modify(_.powerManagement.gridSetpoint).setTo(Some(399f))
+
+    processor
+      .process(state, Event.Victron.DynamicPowerCycleDue, now)
+      .map(_ => assertEquals(manager.setGridSetpointCalls, List(500f)))
+  }
+
+  test("resets grid setpoint when consumers no longer need grid power") {
+    val manager = new StubVictronManager
+    val processor = getDynamicPowerProcessor(
+      DynamicConsumerOrdererStub(),
+      Set.empty,
+      processorConfig,
+      manager
+    )
+    val state = powerState(
+      powerDiscarded = 0f,
+      availableGridPower = 1000f
+    ).modify(_.powerManagement.gridSetpoint).setTo(Some(500f))
+
+    processor
+      .process(state, Event.Victron.DynamicPowerCycleDue, now)
+      .map(_ => assertEquals(manager.setGridSetpointCalls, List(0f)))
+  }
+
+  test("forces zero when a small nonzero setpoint remains") {
+    val manager = new StubVictronManager
+    val processor = getDynamicPowerProcessor(
+      DynamicConsumerOrdererStub(),
+      Set.empty,
+      processorConfig,
+      manager
+    )
+    val state = powerState(
+      powerDiscarded = 0f,
+      availableGridPower = 1000f
+    ).modify(_.powerManagement.gridSetpoint).setTo(Some(50f))
+
+    processor
+      .process(state, Event.Victron.DynamicPowerCycleDue, now)
+      .map(_ => assertEquals(manager.setGridSetpointCalls, List(0f)))
   }
 
   test(

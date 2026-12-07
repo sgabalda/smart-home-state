@@ -3,6 +3,7 @@ package calespiga.processor
 import calespiga.model.Action
 import calespiga.model.Event
 import calespiga.model.State
+import calespiga.mqtt.victron.VictronManager
 import calespiga.processor.battery.BatteryProcessor
 import calespiga.processor.carCharger.CarChargerProcessor
 import calespiga.processor.gardenWatering.GardenWateringProcessor
@@ -99,7 +100,8 @@ object StateProcessor {
 
   def apply(
       config: calespiga.config.ProcessorConfig,
-      zoneId: ZoneId
+      zoneId: ZoneId,
+      victronManager: VictronManager
   ): StateProcessor = {
 
     val allButPowerProcessors =
@@ -108,7 +110,8 @@ object StateProcessor {
     val power = PowerProcessor(
       config.power,
       zoneId,
-      allButPowerProcessors.flatMap(_.dynamicPowerConsumer).toSet
+      allButPowerProcessors.flatMap(_.dynamicPowerConsumer).toSet,
+      victronManager
     )
 
     this.apply(

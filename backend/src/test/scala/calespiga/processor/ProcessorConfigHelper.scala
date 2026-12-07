@@ -151,7 +151,8 @@ object ProcessorConfigHelper {
   val dynamicPowerProcessorConfig: DynamicPowerProcessorConfig =
     DynamicPowerProcessorConfig(
       dynamicFVPowerUsedItem = "dynamicFVPowerUsed",
-      debouncePeriod = 2.seconds
+      debouncePeriod = 2.seconds,
+      gridSetpointChangeWindowWatts = 100f
     )
 
   val powerProcessorConfig: PowerProcessorConfig = PowerProcessorConfig(
@@ -169,7 +170,8 @@ object ProcessorConfigHelper {
       gridInjectedPicItem = "power/gridInjectedPicToday"
     ),
     dynamicPower = dynamicPowerProcessorConfig,
-    acOutFrequencyItem = "power/acOutFrequency"
+    acOutFrequencyItem = "power/acOutFrequency",
+    gridSetpointItem = "power/gridSetpoint"
   )
 
   val gridConfig: GridConfig = GridConfig(
