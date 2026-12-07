@@ -17,6 +17,8 @@ class VictronMessagesConverterSuite extends FunSuite {
     sunnyBoyProducedPowerTopic = "N/{portalId}/pvinverter/20/Ac/Power",
     batteriesTopic = "N/{portalId}/system/0/Batteries",
     acOutFrequencyTopic = "N/{portalId}/vebus/275/Ac/Out/L1/F",
+    gridSetpointWriteTopic =
+      "W/{portalId}/settings/0/Settings/CGwacs/AcPowerSetPoint",
     clientId = "test-client",
     keepAlive = 30,
     username = "user",

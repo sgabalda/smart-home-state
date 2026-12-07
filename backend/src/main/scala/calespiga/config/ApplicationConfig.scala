@@ -40,6 +40,7 @@ final case class VictronMqttConfig(
     sunnyBoyProducedPowerTopic: String,
     batteriesTopic: String,
     acOutFrequencyTopic: String,
+    gridSetpointWriteTopic: String,
     clientId: String,
     keepAlive: Int,
     username: String,

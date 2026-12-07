@@ -74,7 +74,8 @@ object AppResources {
         VictronManager(
           victronMqttClient,
           victronMqttClient,
-          victronMessagesConverter
+          victronMessagesConverter,
+          appConfig.victronMqttConfig
         )
       mqttInputProcessor = MqttToEventInputProcessor(
         mqttConsumer,
