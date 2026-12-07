@@ -1,15 +1,28 @@
 package calespiga.processor.power
 
+import calespiga.ErrorManager
 import calespiga.model.Action
 import calespiga.model.Event
+import calespiga.model.Event.Victron.VictronEventData
 import calespiga.model.State
+import calespiga.mqtt.victron.VictronManager
 import calespiga.processor.ProcessorConfigHelper
+import cats.effect.IO
 import com.softwaremill.quicklens.*
+import fs2.Stream
 import java.time.Instant
 import java.time.ZoneId
 import munit.CatsEffectSuite
 
 class GridSetpointProcessorSuite extends CatsEffectSuite {
+
+  private val victronManager = new VictronManager {
+    override def inputEventsStream
+        : Stream[IO, Either[ErrorManager.Error, VictronEventData]] =
+      Stream.empty
+
+    override def setGridSetpoint(value: Float): IO[Unit] = IO.unit
+  }
 
   private val item = "power/gridSetpoint"
   private val processor = GridSetpointProcessor(item)
@@ -55,7 +68,8 @@ class GridSetpointProcessorSuite extends CatsEffectSuite {
     val powerProcessor = PowerProcessor(
       ProcessorConfigHelper.powerProcessorConfig,
       ZoneId.of("UTC"),
-      Set.empty
+      Set.empty,
+      victronManager
     )
 
     powerProcessor

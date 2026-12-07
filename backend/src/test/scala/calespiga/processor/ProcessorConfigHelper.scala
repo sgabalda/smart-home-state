@@ -151,7 +151,8 @@ object ProcessorConfigHelper {
   val dynamicPowerProcessorConfig: DynamicPowerProcessorConfig =
     DynamicPowerProcessorConfig(
       dynamicFVPowerUsedItem = "dynamicFVPowerUsed",
-      debouncePeriod = 2.seconds
+      debouncePeriod = 2.seconds,
+      gridSetpointChangeWindowWatts = 100f
     )
 
   val powerProcessorConfig: PowerProcessorConfig = PowerProcessorConfig(

@@ -118,7 +118,8 @@ object AppResources {
       zoneId = ZoneId.of(appConfig.system.timezone)
       processor = StateProcessor(
         appConfig.processor,
-        zoneId
+        zoneId,
+        victronManager
       )
       _ <- Endpoints(stateRef, healthStatusManager, appConfig.httpServerConfig)
       tariffSource = GridTariffSource(zoneId)

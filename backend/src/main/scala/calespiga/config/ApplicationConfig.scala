@@ -142,7 +142,8 @@ final case class PowerAvailableProcessorConfig(
 
 final case class DynamicPowerProcessorConfig(
     dynamicFVPowerUsedItem: String,
-    debouncePeriod: FiniteDuration
+    debouncePeriod: FiniteDuration,
+    gridSetpointChangeWindowWatts: Float
 ) derives ConfigReader
 
 final case class TemperatureFansConfig(

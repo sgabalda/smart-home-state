@@ -5,6 +5,7 @@ import calespiga.model.Action
 import calespiga.model.Event
 import calespiga.model.Event.System.StartupEvent
 import calespiga.model.State
+import calespiga.mqtt.victron.VictronManager
 import calespiga.processor.EffectfulProcessor
 import calespiga.processor.power.dynamic.DynamicConsumerOrderer
 import calespiga.processor.power.dynamic.DynamicPowerConsumer
@@ -25,7 +26,8 @@ object DynamicPowerProcessor {
       consumerOrderer: DynamicConsumerOrderer,
       consumers: Set[DynamicPowerConsumer],
       config: DynamicPowerProcessorConfig,
-      acOutFrequencyMaxAge: FiniteDuration
+      acOutFrequencyMaxAge: FiniteDuration,
+      victronManager: VictronManager
   ) extends EffectfulProcessor {
 
     private def processDynamicPower(
@@ -145,12 +147,33 @@ object DynamicPowerProcessor {
             unusedFvPower,
             unusedGridPower
           )
+        _ <- updateGridSetpointIfNeeded(
+          state.powerManagement.gridSetpoint,
+          totalDynamicUsed.grid
+        )
         stateWithLastCycle = stateAfter
           .modify(_.powerManagement.dynamic.lastCycleAt)
           .setTo(Some(timestamp))
         _ <- logger.info(s"Current dynamic power usage: $totalDynamicUsed")
       } yield (stateWithLastCycle, actions)
     }
+
+    private def updateGridSetpointIfNeeded(
+        currentGridSetpoint: Option[Float],
+        requiredGridPower: Float
+    ): IO[Unit] =
+      if (!requiredGridPower.isFinite || requiredGridPower <= 0f)
+        IO.unit
+      else {
+        val isCloseEnough = currentGridSetpoint
+          .filter(_.isFinite)
+          .exists(current =>
+            math.abs(requiredGridPower - current) <=
+              config.gridSetpointChangeWindowWatts
+          )
+        if (isCloseEnough) IO.unit
+        else victronManager.setGridSetpoint(requiredGridPower)
+      }
 
     override def process(
         state: State,
@@ -254,8 +277,15 @@ object DynamicPowerProcessor {
       consumerOrderer: DynamicConsumerOrderer,
       consumers: Set[DynamicPowerConsumer],
       config: DynamicPowerProcessorConfig,
-      acOutFrequencyMaxAge: FiniteDuration
+      acOutFrequencyMaxAge: FiniteDuration,
+      victronManager: VictronManager
   ): EffectfulProcessor =
-    Impl(consumerOrderer, consumers, config, acOutFrequencyMaxAge)
+    Impl(
+      consumerOrderer,
+      consumers,
+      config,
+      acOutFrequencyMaxAge,
+      victronManager
+    )
 
 }
