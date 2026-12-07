@@ -47,9 +47,31 @@ object DynamicPowerProcessor {
           .map(_.fold(Power.zero)(_ + _))
 
         // The power meter already includes existing dynamic loads. Add their
-        // reported usage back so those loads can be kept or reassigned.
-        totalDynamicPower =
-          unusedFvPower + unusedGridPower + dynamicUsedPower
+        // reported usage back so those loads can be kept or reassigned. The
+        // grid setpoint also represents allocated dynamic power before device
+        // telemetry reports it, so use whichever amount is greater.
+        gridSetpointPower = state.powerManagement.gridSetpoint
+          .filter(_.isFinite)
+          .map(_.max(0f))
+          .getOrElse(0f)
+        gridPowerIncludingDynamicLoads =
+          unusedGridPower.grid + math.max(
+            dynamicUsedPower.grid,
+            gridSetpointPower
+          )
+        totalGridPower = state.grid.availablePower
+          .filter(_.isFinite)
+          .map(maxAvailablePower =>
+            math.min(
+              gridPowerIncludingDynamicLoads,
+              maxAvailablePower.max(0f)
+            )
+          )
+          .getOrElse(gridPowerIncludingDynamicLoads)
+        totalDynamicPower = Power(
+          unusedFvPower.fv + dynamicUsedPower.fv,
+          totalGridPower
+        )
 
         _ <- logger.info(
           s"Total dynamic power available: $totalDynamicPower (unusedFvPower: $unusedFvPower, unusedGridPower: $unusedGridPower, dynamicUsedPower: $dynamicUsedPower)"

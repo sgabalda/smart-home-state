@@ -701,6 +701,69 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
   }
 
   test(
+    "DynamicPowerProcessor includes grid setpoint in available power before usage is reported"
+  ) {
+    val powerOffered = ListBuffer.empty[Power]
+    val consumer = DynamicPowerConsumerStub(
+      usePowerStub = (state, power, _) => {
+        powerOffered += power
+        DynamicPowerResult(state, Set.empty, Power.ofGrid(2100f))
+      }
+    )
+    val orderer = DynamicConsumerOrdererStub(
+      orderConsumersStub = (_, _) => Seq(consumer)
+    )
+    val processor =
+      getDynamicPowerProcessor(orderer, Set(consumer), processorConfig)
+    val state = powerState(
+      powerDiscarded = 0f,
+      powerFromNetwork = 2100f,
+      availableGridPower = 3000f
+    ).modify(_.powerManagement.gridSetpoint).setTo(Some(2100f))
+
+    processor
+      .process(state, Event.Victron.DynamicPowerCycleDue, now)
+      .map(_ =>
+        assertEquals(
+          powerOffered.head,
+          Power.ofGrid(3000f),
+          "The commanded grid power should remain available up to the grid limit"
+        )
+      )
+  }
+
+  test("DynamicPowerProcessor caps setpoint-adjusted grid power at the limit") {
+    val powerOffered = ListBuffer.empty[Power]
+    val consumer = DynamicPowerConsumerStub(
+      currentlyUsedDynamicPowerStub = (_, _) => Power.ofGrid(2000f),
+      usePowerStub = (state, power, _) => {
+        powerOffered += power
+        DynamicPowerResult(state, Set.empty, Power.zero)
+      }
+    )
+    val orderer = DynamicConsumerOrdererStub(
+      orderConsumersStub = (_, _) => Seq(consumer)
+    )
+    val processor =
+      getDynamicPowerProcessor(orderer, Set(consumer), processorConfig)
+    val state = powerState(
+      powerDiscarded = 0f,
+      powerFromNetwork = 1000f,
+      availableGridPower = 3000f
+    ).modify(_.powerManagement.gridSetpoint).setTo(Some(2500f))
+
+    processor
+      .process(state, Event.Victron.DynamicPowerCycleDue, now)
+      .map(_ =>
+        assertEquals(
+          powerOffered.head,
+          Power.ofGrid(3000f),
+          "Measured usage plus setpoint must not exceed the grid limit"
+        )
+      )
+  }
+
+  test(
     "DynamicPowerProcessor with no consumers returns state unchanged and only total action"
   ) {
     val orderer = DynamicConsumerOrdererStub(
