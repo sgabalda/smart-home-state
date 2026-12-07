@@ -162,16 +162,18 @@ object DynamicPowerProcessor {
         currentGridSetpoint: Option[Float],
         requiredGridPower: Float
     ): IO[Unit] =
-      if (!requiredGridPower.isFinite || requiredGridPower <= 0f)
+      if (!requiredGridPower.isFinite || requiredGridPower < 0f)
         IO.unit
       else {
-        val isCloseEnough = currentGridSetpoint
+        val isAlreadySet = currentGridSetpoint
           .filter(_.isFinite)
-          .exists(current =>
-            math.abs(requiredGridPower - current) <=
-              config.gridSetpointChangeWindowWatts
-          )
-        if (isCloseEnough) IO.unit
+          .exists { current =>
+            if (requiredGridPower == 0f) current == 0f
+            else
+              math.abs(requiredGridPower - current) <=
+                config.gridSetpointChangeWindowWatts
+          }
+        if (isAlreadySet) IO.unit
         else victronManager.setGridSetpoint(requiredGridPower)
       }
 

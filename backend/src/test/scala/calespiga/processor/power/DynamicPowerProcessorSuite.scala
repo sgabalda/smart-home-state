@@ -198,6 +198,42 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
       .map(_ => assertEquals(manager.setGridSetpointCalls, List(500f)))
   }
 
+  test("resets grid setpoint when consumers no longer need grid power") {
+    val manager = new StubVictronManager
+    val processor = getDynamicPowerProcessor(
+      DynamicConsumerOrdererStub(),
+      Set.empty,
+      processorConfig,
+      manager
+    )
+    val state = powerState(
+      powerDiscarded = 0f,
+      availableGridPower = 1000f
+    ).modify(_.powerManagement.gridSetpoint).setTo(Some(500f))
+
+    processor
+      .process(state, Event.Victron.DynamicPowerCycleDue, now)
+      .map(_ => assertEquals(manager.setGridSetpointCalls, List(0f)))
+  }
+
+  test("forces zero when a small nonzero setpoint remains") {
+    val manager = new StubVictronManager
+    val processor = getDynamicPowerProcessor(
+      DynamicConsumerOrdererStub(),
+      Set.empty,
+      processorConfig,
+      manager
+    )
+    val state = powerState(
+      powerDiscarded = 0f,
+      availableGridPower = 1000f
+    ).modify(_.powerManagement.gridSetpoint).setTo(Some(50f))
+
+    processor
+      .process(state, Event.Victron.DynamicPowerCycleDue, now)
+      .map(_ => assertEquals(manager.setGridSetpointCalls, List(0f)))
+  }
+
   test(
     "DynamicPowerProcessor distributes power correctly with decreasing amounts"
   ) {
