@@ -68,6 +68,15 @@ object DynamicPowerProcessor {
             )
           )
           .getOrElse(gridPowerIncludingDynamicLoads)
+        _ <- logger.info(
+          s"Available grid power calculation: configuredLimit=${state.grid.availablePower}, " +
+            s"powerFromNetwork=${state.powerManagement.powerFromNetwork}, " +
+            s"gridSetpoint=${state.powerManagement.gridSetpoint}, " +
+            s"unusedGridPower=$unusedGridPower, " +
+            s"dynamicUsedGridPower=${dynamicUsedPower.grid}, " +
+            s"gridPowerBeforeLimit=$gridPowerIncludingDynamicLoads, " +
+            s"availableGridPower=$totalGridPower"
+        )
         totalDynamicPower = Power(
           unusedFvPower.fv + dynamicUsedPower.fv,
           totalGridPower
