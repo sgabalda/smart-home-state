@@ -95,11 +95,11 @@ void callback(char *topic, byte *payload, unsigned int length) {
 void reconnect() {
   const IPAddress brokerAddress = MDNS.queryHost("mqtt-broker");
   if (brokerAddress == IPAddress(0, 0, 0, 0)) {
-    Serial.println("MQTT broker mqtt-broker.local not found; retrying in 5 seconds");
-    delay(5000);
-    return;
+    Serial.println("MQTT broker mqtt-broker.local not found; using IP");
+    client.setServer("192.168.2.113", 1883);
+  } else {
+    client.setServer(brokerAddress, 1883);
   }
-  client.setServer(brokerAddress, 1883);
 
   // Loop until we're reconnected
   while (!client.connected()) {
