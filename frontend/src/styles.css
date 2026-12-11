@@ -131,7 +131,9 @@
 }
 
 @keyframes flow-dash {
-  to { stroke-dashoffset: -28; }
+  to {
+    stroke-dashoffset: -28;
+  }
 }
 .flow-line {
   stroke-dasharray: 6 8;
@@ -141,7 +143,9 @@
   animation-direction: reverse;
 }
 @media (prefers-reduced-motion: reduce) {
-  .flow-line { animation: none; }
+  .flow-line {
+    animation: none;
+  }
 }
 
 @layer base {
