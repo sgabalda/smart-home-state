@@ -1,0 +1,98 @@
+import { createMockHomePatch } from "./home-mock";
+import { transformWsMessage } from "./home-transport";
+import type { HomeConnectionStatus, HomeDataPatch } from "./home-types";
+
+type SocketCallbacks = {
+  onStatus: (status: HomeConnectionStatus) => void;
+  onPatch: (patch: HomeDataPatch) => void;
+};
+
+function connectMockSocket(callbacks: SocketCallbacks): () => void {
+  let tick = 0;
+  callbacks.onStatus("mock");
+
+  const interval = window.setInterval(() => {
+    tick += 1;
+    // Mock messages go through the same parser and store path as real messages.
+    callbacks.onPatch(transformWsMessage(createMockHomePatch(tick)));
+  }, 3000);
+
+  return () => window.clearInterval(interval);
+}
+
+function connectRealSocket(url: string, callbacks: SocketCallbacks): () => void {
+  let disposed = false;
+  let socket: WebSocket | undefined;
+  let retryTimer: number | undefined;
+  let retryCount = 0;
+
+  const scheduleReconnect = () => {
+    if (disposed || retryTimer !== undefined) return;
+    const delay = Math.min(1000 * 2 ** retryCount, 15_000);
+    retryCount += 1;
+    callbacks.onStatus("disconnected");
+    retryTimer = window.setTimeout(() => {
+      retryTimer = undefined;
+      open();
+    }, delay);
+  };
+
+  const open = () => {
+    if (disposed) return;
+    callbacks.onStatus(retryCount === 0 ? "connecting" : "reconnecting");
+
+    let nextSocket: WebSocket;
+    try {
+      nextSocket = new WebSocket(url);
+    } catch {
+      scheduleReconnect();
+      return;
+    }
+    socket = nextSocket;
+
+    nextSocket.onopen = () => {
+      if (socket !== nextSocket || disposed) return;
+      retryCount = 0;
+      callbacks.onStatus("connected");
+    };
+    nextSocket.onmessage = (event) => {
+      if (socket !== nextSocket || disposed) return;
+      try {
+        const raw: unknown = JSON.parse(String(event.data));
+        callbacks.onPatch(transformWsMessage(raw));
+        callbacks.onStatus("connected");
+      } catch (error) {
+        callbacks.onStatus("error");
+        console.error("Ignored an invalid home WebSocket message.", error);
+      }
+    };
+    nextSocket.onerror = () => {
+      if (socket === nextSocket && !disposed) callbacks.onStatus("error");
+    };
+    nextSocket.onclose = () => {
+      if (socket !== nextSocket || disposed) return;
+      socket = undefined;
+      scheduleReconnect();
+    };
+  };
+
+  open();
+
+  return () => {
+    disposed = true;
+    if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+    if (socket) {
+      socket.onopen = null;
+      socket.onmessage = null;
+      socket.onerror = null;
+      socket.onclose = null;
+      socket.close();
+    }
+  };
+}
+
+/** One shared connection per HomeProvider, started only after browser hydration. */
+export function connectHomeSocket(callbacks: SocketCallbacks): () => void {
+  const url = import.meta.env["VITE_HOME_WS_URL"]?.trim();
+  return url ? connectRealSocket(url, callbacks) : connectMockSocket(callbacks);
+}
