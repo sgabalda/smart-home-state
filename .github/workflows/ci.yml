@@ -193,7 +193,7 @@ jobs:
       - name: Build backend Docker image for smoke test
         run: docker build --file backend/Dockerfile --tag smart-home-state:ci .
 
-      - name: Run Docker image
+      - name: Run backend Docker image
         run: |
           set -euo pipefail
 
@@ -225,7 +225,7 @@ jobs:
 
           docker run --detach --name "$container_name" --publish 127.0.0.1:18080:8888 smart-home-state-frontend:ci
           for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:18080/ | grep -q '<div id="root"></div>'; then
+            if curl --fail --silent http://127.0.0.1:18080/ | grep -q '<div class="min-h-screen">'; then
               exit 0
             fi
             sleep 1
