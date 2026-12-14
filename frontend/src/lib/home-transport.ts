@@ -1,15 +1,16 @@
 import { z } from "zod";
-import type { HomeData, HomeDataPatch } from "./home-types";
+import type { ServerMessage } from "@/generated/api-types";
+import type { HomeDataPatch, SystemStatus } from "./home-types";
 
 const idSchema = z.string().min(1).max(64);
 const statusSchema = z.enum(["syncing", "warning", "error"]);
 const powerSchema = z.number().finite().min(-1_000_000).max(1_000_000);
 const energySchema = z.number().finite().min(0).max(1_000_000);
-
 const liveReadingSchema = z
   .object({ power: powerSchema, status: statusSchema.optional() })
   .strict();
 const powerReadingSchema = liveReadingSchema.extend({ today: energySchema });
+
 const temperatureSchema = z
   .object({
     id: idSchema,
@@ -42,45 +43,14 @@ const loadSchema = z
   })
   .strict();
 
-const homeSnapshotSchema = z
-  .object({
-    energy: z
-      .object({
-        solarEast: powerReadingSchema,
-        solarWest: powerReadingSchema,
-        grid: liveReadingSchema.extend({
-          imported: energySchema,
-          exported: energySchema,
-        }),
-        battery: liveReadingSchema.extend({
-          soc: z.number().finite().min(0).max(100),
-          temp: z.number().finite().min(-100).max(150),
-          charged: energySchema,
-          discharged: energySchema,
-        }),
-        home: powerReadingSchema,
-      })
-      .strict(),
-    temps: z.array(temperatureSchema).max(100),
-    water: z
-      .object({
-        reservoirs: z.array(reservoirSchema).max(100),
-        pumps: z.array(pumpSchema).max(100),
-      })
-      .strict(),
-    loads: z.array(loadSchema).max(100),
-  })
-  .strict();
-
 const itemPatch = <T extends z.ZodObject<{ id: z.ZodString }>>(schema: T) =>
   schema.partial().extend({ id: idSchema });
 
-const homePatchSchema = z
+const homeDataPatchSchema = z
   .object({
     energy: z
       .object({
-        solarEast: powerReadingSchema.partial().optional(),
-        solarWest: powerReadingSchema.partial().optional(),
+        solar: powerReadingSchema.partial().optional(),
         grid: liveReadingSchema
           .extend({ imported: energySchema, exported: energySchema })
           .partial()
@@ -110,12 +80,18 @@ const homePatchSchema = z
   })
   .strict();
 
-/** HTTP integration seam: adapt the backend's snapshot JSON here when its contract is known. */
-export function transformHttpData(raw: unknown): HomeData {
-  return homeSnapshotSchema.parse(raw) as HomeData;
+const systemStatusSchema: z.ZodType<SystemStatus> = z
+  .object({ message: z.string(), solarWatts: z.number().finite() })
+  .strict();
+const serverMessageSchema: z.ZodType<ServerMessage> = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("snapshot"), data: systemStatusSchema }).strict(),
+  z.object({ type: z.literal("update"), data: systemStatusSchema }).strict(),
+]);
+
+export function transformServerMessage(raw: unknown): ServerMessage {
+  return serverMessageSchema.parse(raw);
 }
 
-/** WebSocket integration seam: adapt the backend's message JSON to a canonical patch here. */
-export function transformWsMessage(raw: unknown): HomeDataPatch {
-  return homePatchSchema.parse(raw) as HomeDataPatch;
+export function transformMockPatch(raw: unknown): HomeDataPatch {
+  return homeDataPatchSchema.parse(raw);
 }

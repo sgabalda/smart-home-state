@@ -69,7 +69,7 @@ function Section({
 function Overview() {
   const d = useLiveHome();
   const e = d.energy;
-  const solar = e.solarEast.power + e.solarWest.power;
+  const solar = e.solar.power;
   const cap = d.water.reservoirs.reduce((s, r) => s + r.capacity, 0);
   const stored = d.water.reservoirs.reduce((s, r) => s + (r.capacity * r.pct) / 100, 0);
   const waterPct = Math.round((stored / cap) * 100);
@@ -93,7 +93,7 @@ function Overview() {
                   row: 1,
                   flow: solar,
                   value: fmtW(solar),
-                  status: e.solarEast.status,
+                  status: e.solar.status,
                 },
                 {
                   id: "grid",

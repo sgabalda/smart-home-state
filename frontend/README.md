@@ -15,11 +15,12 @@ The dashboard runs entirely in the browser. Keep the TanStack Start build toolin
 on your development machine; no Node.js or Bun process is needed on the Pi.
 
 1. Install dependencies with `bun install` (or `npm install`).
-2. Optionally set the public endpoint URLs in `.env.local` before building:
+2. The production build reads `VITE_HOME_WS_URL=/ws` from `.env.production`,
+   matching the WebSocket upgrade route in `nginx.conf`. For local development,
+   optionally override it in `.env.local`:
 
    ```dotenv
-   VITE_HOME_API_URL=/api/snapshot
-   VITE_HOME_WS_URL=ws://homeflow.local/ws
+   VITE_HOME_WS_URL=/ws
    ```
 
 3. Run `bun run build` (or `npm run build`).
@@ -32,21 +33,32 @@ loading, and WebSocket updates happen in the browser. Nginx's `try_files` fallba
 supports direct links and refreshes on `/energy`, `/water`, and `/loads` when
 self-hosting.
 
-Endpoint settings are compiled into the browser bundle: rebuild after changing
-them. They are public, so **never put API tokens or other secrets in `VITE_*`
+The WebSocket URL is compiled into the browser bundle: rebuild after changing
+it. The production default `/ws` uses the current host and automatically selects
+`ws` or `wss`. It is public, so **never put API tokens or other secrets in `VITE_*`
 variables**. The old `HOME_API_URL` and `HOME_API_TOKEN` server settings are no
 longer used. If the backend requires a private token, inject it in your existing
-backend or secured local proxy, not in the frontend. Prefer same-origin HTTP and
-WebSocket endpoints via Nginx to avoid CORS; use `wss://` when serving over HTTPS.
+backend or secured local proxy, not in the frontend. Prefer a same-origin
+WebSocket endpoint via Nginx; use `wss://` when serving over HTTPS.
 
 ## Home backend integration
 
-The dashboard currently uses deterministic mocks through the same adapters intended for the real backend:
+The dashboard opens its WebSocket after browser hydration. The server sends a
+`snapshot` message first, followed by full `update` messages. Both carry the
+generated `SystemStatus` shape; each message replaces the current system status.
+The existing HTTP `GET /api/status` contract is retained for non-live/future
+requests, such as historical data.
 
-- `VITE_HOME_API_URL`: browser HTTP endpoint returning one complete home snapshot. The request starts after the app mounts, has a five-second timeout, and uses same-origin cookies when applicable. Adapt `transformHttpData` in `src/lib/home-transport.ts` when the response contract is known.
-- `VITE_HOME_WS_URL`: browser WebSocket endpoint sending incremental JSON patches. Adapt `transformWsMessage` in the same file for the real message contract. The wrapper owns one connection, reconnect backoff and cleanup.
+- `VITE_HOME_WS_URL`: browser WebSocket endpoint, for example `ws://localhost:8081/ws` in local development or `/ws` through the same-origin Nginx proxy. The connection wrapper owns reconnect backoff and cleanup.
 
-Both transports feed the shared store behind `useLiveHome()`. With neither URL configured, the initial load and three-second incremental updates remain in mock mode. The socket starts after bootstrap resolves (or fails), preventing older HTTP data from overwriting live patches. A failed HTTP request leaves the fallback readings in place while the socket can recover them; fallback readings are sample data, not cached measurements.
+The generated message types are declared from the shared backend contract. Runtime
+validation happens in `src/lib/home-transport.ts`. The received
+`SystemStatus.solarWatts` drives the single solar production reading used by both
+overview and energy pages. Other domain readings remain deterministic mocks until
+those domains are migrated. With no WebSocket URL configured, the existing mock
+socket continues to provide sample updates.
+The current socket contract is server-to-client only; define typed client message
+variants when the first user-update operation is introduced.
 
 ## Built with
 

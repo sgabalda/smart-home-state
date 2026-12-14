@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMockHomePatch, createMockHomeSnapshot } from "@/lib/home-mock";
 import { createHomeStore, mergeHomeData } from "@/lib/home-store";
-import { transformHttpData, transformWsMessage } from "@/lib/home-transport";
+import { transformMockPatch, transformServerMessage } from "@/lib/home-transport";
 
 describe("shared home data", () => {
   it("applies incremental values by id without discarding other readings", () => {
@@ -23,6 +23,13 @@ describe("shared home data", () => {
     expect(next.loads.find((item) => item.id === "heater")?.power).toBe(initial.loads[1]?.power);
   });
 
+  it("does not clear fields explicitly absent from an optional mock patch", () => {
+    const initial = createMockHomeSnapshot(0);
+    const next = mergeHomeData(initial, { energy: { grid: { power: undefined } } });
+
+    expect(next.energy.grid.power).toBe(initial.energy.grid.power);
+  });
+
   it("notifies store subscribers when a socket patch arrives", () => {
     const store = createHomeStore(createMockHomeSnapshot(0));
     const listener = vi.fn();
@@ -31,19 +38,41 @@ describe("shared home data", () => {
     store.applyPatch(createMockHomePatch(1));
 
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(store.getSnapshot().data.energy.solarEast.power).toBe(
-      createMockHomeSnapshot(1).energy.solarEast.power,
+    expect(store.getSnapshot().data.energy.solar.power).toBe(
+      createMockHomeSnapshot(1).energy.solar.power,
     );
     unsubscribe();
   });
 
-  it("validates both transport adapters and rejects out-of-range values", () => {
-    expect(transformHttpData(createMockHomeSnapshot(0)).energy.battery.soc).toBe(72);
-    expect(transformWsMessage({ energy: { grid: { power: -950 } } }).energy?.grid?.power).toBe(
+  it("replaces the typed server snapshot on both snapshot and update messages", () => {
+    const store = createHomeStore(createMockHomeSnapshot(0));
+    const initialStatus = { message: "Ready", solarWatts: 1500 };
+    const updatedStatus = { message: "Ready", solarWatts: 1750 };
+
+    store.applyServerMessage(transformServerMessage({ type: "snapshot", data: initialStatus }));
+    expect(store.getSnapshot().systemStatus).toEqual(initialStatus);
+    expect(store.getSnapshot().data.energy.solar.power).toBe(initialStatus.solarWatts);
+
+    store.applyServerMessage(transformServerMessage({ type: "update", data: updatedStatus }));
+    expect(store.getSnapshot().systemStatus).toEqual(updatedStatus);
+    expect(store.getSnapshot().data.energy.solar.power).toBe(updatedStatus.solarWatts);
+  });
+
+  it("validates live server messages and mock patches", () => {
+    expect(
+      transformServerMessage({
+        type: "update",
+        data: { message: "Ready", solarWatts: 1500 },
+      }).data.solarWatts,
+    ).toBe(1500);
+    expect(transformMockPatch({ energy: { grid: { power: -950 } } }).energy?.grid?.power).toBe(
       -950,
     );
     expect(() =>
-      transformWsMessage({ water: { reservoirs: [{ id: "tank", pct: 140 }] } }),
+      transformServerMessage({ type: "update", data: { message: "Ready", solarWatts: "bad" } }),
+    ).toThrow();
+    expect(() =>
+      transformMockPatch({ water: { reservoirs: [{ id: "tank", pct: 140 }] } }),
     ).toThrow();
   });
 });

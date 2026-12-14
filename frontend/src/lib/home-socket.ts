@@ -1,11 +1,20 @@
 import { createMockHomePatch } from "./home-mock";
-import { transformWsMessage } from "./home-transport";
+import { transformMockPatch, transformServerMessage } from "./home-transport";
+import type { ServerMessage } from "@/generated/api-types";
 import type { HomeConnectionStatus, HomeDataPatch } from "./home-types";
 
 type SocketCallbacks = {
   onStatus: (status: HomeConnectionStatus) => void;
   onPatch: (patch: HomeDataPatch) => void;
+  onMessage: (message: ServerMessage) => void;
 };
+
+function toWebSocketUrl(url: string): string {
+  const resolved = new URL(url, window.location.href);
+  if (resolved.protocol === "http:") resolved.protocol = "ws:";
+  if (resolved.protocol === "https:") resolved.protocol = "wss:";
+  return resolved.toString();
+}
 
 function connectMockSocket(callbacks: SocketCallbacks): () => void {
   let tick = 0;
@@ -14,7 +23,7 @@ function connectMockSocket(callbacks: SocketCallbacks): () => void {
   const interval = window.setInterval(() => {
     tick += 1;
     // Mock messages go through the same parser and store path as real messages.
-    callbacks.onPatch(transformWsMessage(createMockHomePatch(tick)));
+    callbacks.onPatch(transformMockPatch(createMockHomePatch(tick)));
   }, 3000);
 
   return () => window.clearInterval(interval);
@@ -43,7 +52,7 @@ function connectRealSocket(url: string, callbacks: SocketCallbacks): () => void 
 
     let nextSocket: WebSocket;
     try {
-      nextSocket = new WebSocket(url);
+      nextSocket = new WebSocket(toWebSocketUrl(url));
     } catch {
       scheduleReconnect();
       return;
@@ -59,7 +68,7 @@ function connectRealSocket(url: string, callbacks: SocketCallbacks): () => void 
       if (socket !== nextSocket || disposed) return;
       try {
         const raw: unknown = JSON.parse(String(event.data));
-        callbacks.onPatch(transformWsMessage(raw));
+        callbacks.onMessage(transformServerMessage(raw));
         callbacks.onStatus("connected");
       } catch (error) {
         callbacks.onStatus("error");

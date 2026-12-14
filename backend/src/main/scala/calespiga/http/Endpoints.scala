@@ -4,11 +4,20 @@ import calespiga.HealthStatusManager
 import calespiga.config.HttpServerConfig
 import calespiga.model.State
 import calespiga.shared.ApiContracts
+import calespiga.shared.ServerMessage
 import calespiga.shared.SystemStatus
 import cats.effect._
+import cats.syntax.all.*
+import fs2.Stream
+import fs2.concurrent.SignallingRef
 import io.circe.generic.auto._
+import io.circe.syntax.*
 import org.http4s._
+import org.http4s.dsl.io._
 import org.http4s.netty.server.NettyServerBuilder
+import org.http4s.server.websocket.WebSocketBuilder2
+import org.http4s.websocket.WebSocketFrame
+import scala.concurrent.duration.FiniteDuration
 import sttp.capabilities.fs2.Fs2Streams
 import sttp.model.StatusCode
 import sttp.tapir._
@@ -31,9 +40,10 @@ object Endpoints {
       .out(stringBody)
 
   private def routes(
-      ref: Ref[IO, Option[State]],
-      healthStatusManager: HealthStatusManager
-  ): HttpRoutes[IO] =
+      ref: SignallingRef[IO, Option[State]],
+      healthStatusManager: HealthStatusManager,
+      websocketDebouncePeriod: FiniteDuration
+  ): HttpRoutes[IO] = {
 
     val stateEndpointLogic = stateEndpoint.serverLogic { _ =>
       ref.get.map {
@@ -53,20 +63,82 @@ object Endpoints {
 
     val systemStatusEndpointLogic =
       ApiContracts.systemStatusEndpoint.serverLogicSuccess[IO] { _ =>
-        IO.pure(SystemStatus("Hello from Smart Home State", 0.0))
+        ref.get.map(_.fold(defaultSystemStatus)(systemStatus))
       }
 
-    Http4sServerInterpreter[IO]().toRoutes(
+    val httpRoutes = Http4sServerInterpreter[IO]().toRoutes(
       List(stateEndpointLogic, healthEndpointLogic, systemStatusEndpointLogic)
     )
 
+    val webSocketRoutes = HttpRoutes.of[IO] { case GET -> Root / "ws" =>
+      val send =
+        serverMessages(ref, websocketDebouncePeriod).map(message =>
+          WebSocketFrame.Text(message.asJson.noSpaces)
+        )
+      val receive: fs2.Pipe[IO, WebSocketFrame, Unit] = _.evalMap {
+        case _: WebSocketFrame.Text =>
+          IO.raiseError[Unit](
+            new UnsupportedOperationException(
+              "Client WebSocket messages are not supported yet"
+            )
+          )
+        case _: WebSocketFrame.Binary =>
+          IO.raiseError[Unit](
+            new UnsupportedOperationException(
+              "Binary WebSocket messages are not supported"
+            )
+          )
+        case _ => IO.unit
+      }
+      WebSocketBuilder2[IO].flatMap(_.build(send, receive))
+    }
+
+    webSocketRoutes <+> httpRoutes
+  }
+
+  private[http] def serverMessages(
+      ref: SignallingRef[IO, Option[State]],
+      debouncePeriod: FiniteDuration
+  ): Stream[IO, ServerMessage] = {
+    val statuses = ref.discrete
+      .collect { case Some(state) => state }
+      .map(systemStatus(_))
+      .filterWithPrevious(_ != _) // only emit if changed
+
+    statuses.pull.uncons1.flatMap {
+      case Some((snapshot, updates)) =>
+        fs2.Pull.output1[IO, ServerMessage](ServerMessage.Snapshot(snapshot)) >>
+          updates
+            .debounce(debouncePeriod)
+            .map(status => ServerMessage.Update(status))
+            .pull
+            .echo
+      case None => fs2.Pull.done
+    }.stream
+  }
+
+  private val defaultSystemStatus =
+    SystemStatus("Hello from Smart Home State", 0.0)
+
+  private def systemStatus(state: State): SystemStatus =
+    SystemStatus(
+      defaultSystemStatus.message,
+      state.powerManagement.production.powerProduced.fold(0.0)(_.toDouble)
+    )
+
   def apply(
-      ref: Ref[IO, Option[State]],
+      ref: SignallingRef[IO, Option[State]],
       healthStatusManager: HealthStatusManager,
       httpServerConfig: HttpServerConfig
   ): Resource[IO, Unit] =
     NettyServerBuilder[IO]
-      .withHttpApp(routes(ref, healthStatusManager).orNotFound)
+      .withHttpApp(
+        routes(
+          ref,
+          healthStatusManager,
+          httpServerConfig.websocketDebouncePeriod
+        ).orNotFound
+      )
       .bindHttp(httpServerConfig.port, httpServerConfig.host)
       .resource
       .map(_ => ())

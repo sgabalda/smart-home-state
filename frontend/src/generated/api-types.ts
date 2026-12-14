@@ -61,3 +61,5 @@ export interface operations {
 }
 
 export type SystemStatus = components["schemas"]["SystemStatus"];
+export type ServerMessage =
+  { type: "snapshot"; data: SystemStatus } | { type: "update"; data: SystemStatus };

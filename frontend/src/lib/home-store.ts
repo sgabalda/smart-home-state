@@ -1,14 +1,26 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
-import type { HomeConnectionStatus, HomeData, HomeDataPatch } from "./home-types";
+import type { ServerMessage } from "@/generated/api-types";
+import type { HomeConnectionStatus, HomeData, HomeDataPatch, SystemStatus } from "./home-types";
 
 type HomeState = {
   data: HomeData;
   status: HomeConnectionStatus;
+  systemStatus: SystemStatus | null;
 };
+
+type OptionalFields<T> = { [K in keyof T]?: T[K] | undefined };
+
+function mergeDefined<T extends object, P extends object>(current: T, patch: P | undefined): T {
+  if (!patch) return current;
+  return {
+    ...current,
+    ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)),
+  };
+}
 
 function mergeById<T extends { id: string }>(
   current: T[],
-  patches: Array<Partial<Omit<T, "id">> & Pick<T, "id">> | undefined,
+  patches: Array<OptionalFields<Omit<T, "id">> & Pick<T, "id">> | undefined,
 ): T[] {
   if (!patches?.length) return current;
   const byId = new Map(patches.map((patch) => [patch.id, patch]));
@@ -17,7 +29,7 @@ function mergeById<T extends { id: string }>(
     const patch = byId.get(item.id);
     if (!patch) return item;
     changed = true;
-    return { ...item, ...patch };
+    return mergeDefined(item, patch);
   });
   return changed ? next : current;
 }
@@ -30,11 +42,10 @@ export function mergeHomeData(current: HomeData, patch: HomeDataPatch): HomeData
   return {
     energy: energyPatch
       ? {
-          solarEast: { ...current.energy.solarEast, ...energyPatch.solarEast },
-          solarWest: { ...current.energy.solarWest, ...energyPatch.solarWest },
-          grid: { ...current.energy.grid, ...energyPatch.grid },
-          battery: { ...current.energy.battery, ...energyPatch.battery },
-          home: { ...current.energy.home, ...energyPatch.home },
+          solar: mergeDefined(current.energy.solar, energyPatch.solar),
+          grid: mergeDefined(current.energy.grid, energyPatch.grid),
+          battery: mergeDefined(current.energy.battery, energyPatch.battery),
+          home: mergeDefined(current.energy.home, energyPatch.home),
         }
       : current.energy,
     temps: mergeById(current.temps, patch.temps),
@@ -49,7 +60,7 @@ export function mergeHomeData(current: HomeData, patch: HomeDataPatch): HomeData
 }
 
 export function createHomeStore(initialData: HomeData) {
-  let state: HomeState = { data: initialData, status: "connecting" };
+  let state: HomeState = { data: initialData, status: "connecting", systemStatus: null };
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach((listener) => listener());
 
@@ -60,10 +71,6 @@ export function createHomeStore(initialData: HomeData) {
     },
     getSnapshot: () => state,
     getServerSnapshot: () => state,
-    replaceData: (data: HomeData) => {
-      state = { ...state, data };
-      emit();
-    },
     setStatus: (status: HomeConnectionStatus) => {
       if (state.status === status) return;
       state = { ...state, status };
@@ -71,6 +78,23 @@ export function createHomeStore(initialData: HomeData) {
     },
     applyPatch: (patch: HomeDataPatch) => {
       state = { ...state, data: mergeHomeData(state.data, patch) };
+      emit();
+    },
+    applyServerMessage: (message: ServerMessage) => {
+      state = {
+        ...state,
+        data: {
+          ...state.data,
+          energy: {
+            ...state.data.energy,
+            solar: {
+              ...state.data.energy.solar,
+              power: message.data.solarWatts,
+            },
+          },
+        },
+        systemStatus: message.data,
+      };
       emit();
     },
   };
@@ -96,4 +120,8 @@ export function useHomeData(): HomeData {
 
 export function useHomeConnection(): HomeConnectionStatus {
   return useHomeState().status;
+}
+
+export function useSystemStatus(): SystemStatus | null {
+  return useHomeState().systemStatus;
 }
