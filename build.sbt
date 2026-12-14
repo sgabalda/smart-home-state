@@ -95,11 +95,17 @@ lazy val root = (project in file("."))
       )
 
       if (!prettier.exists) {
-        sys.error("prettier is missing; run `npm --prefix frontend install` first")
+        sys.error(
+          "prettier is missing; run `npm --prefix frontend install` first"
+        )
       }
 
       val formatExitCode = Process(
-        Seq(prettier.getAbsolutePath, "--write", generatedTypes.getAbsolutePath),
+        Seq(
+          prettier.getAbsolutePath,
+          "--write",
+          generatedTypes.getAbsolutePath
+        ),
         repoRoot
       ).!
       if (formatExitCode != 0)
