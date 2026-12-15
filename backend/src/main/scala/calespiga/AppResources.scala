@@ -23,6 +23,7 @@ import cats.effect.Resource
 import cats.effect.ResourceIO
 import cats.effect.std.Queue
 import fs2.Stream
+import fs2.concurrent.SignallingRef
 import java.time.ZoneId
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
@@ -106,7 +107,7 @@ object AppResources {
       errorManager <- ErrorManager()
       scheduledExecutor <- ScheduledExecutor(directExecutor, errorManager)
       executor = Executor(directExecutor, scheduledExecutor)
-      stateRef <- Ref.of[IO, Option[State]](None).toResource
+      stateRef <- SignallingRef[IO].of[Option[State]](None).toResource
       statePersistence <- externalInterfaces.statePersistence(
         appConfig.statePersistenceConfig,
         errorManager,

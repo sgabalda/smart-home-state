@@ -19,7 +19,8 @@ final case class SystemConfig(
 
 final case class HttpServerConfig(
     host: String,
-    port: Int
+    port: Int,
+    websocketDebouncePeriod: FiniteDuration
 ) derives ConfigReader
 
 final case class MqttConfig(

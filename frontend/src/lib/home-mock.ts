@@ -5,18 +5,16 @@ const jit = (tick: number, value: number, seed: number, pct = 0.06) =>
 
 /** Deterministic so the server snapshot and the first client render match. */
 export function createMockHomeSnapshot(tick = 0): HomeData {
-  const solarEast = jit(tick, 1840, 1);
-  const solarWest = jit(tick, 1210, 2);
+  const solar = jit(tick, 3050, 1);
   const grid = jit(tick, -420, 3, 0.2); // + import, - export
   const battery = jit(tick, -650, 4, 0.1); // + discharging, - charging
-  const home = solarEast + solarWest + grid + battery;
+  const home = solar + grid + battery;
   const car = jit(tick, 3680, 5, 0.02);
   const heater = jit(tick, 1500, 6, 0.03);
 
   return {
     energy: {
-      solarEast: { power: solarEast, today: 6.2, status: undefined },
-      solarWest: { power: solarWest, today: 4.1, status: undefined },
+      solar: { power: solar, today: 10.3, status: undefined },
       grid: { power: grid, imported: 3.4, exported: 5.8, status: "warning" },
       battery: {
         power: battery,
@@ -76,8 +74,7 @@ export function createMockHomePatch(tick: number): HomeDataPatch {
   const snapshot = createMockHomeSnapshot(tick);
   return {
     energy: {
-      solarEast: { power: snapshot.energy.solarEast.power },
-      solarWest: { power: snapshot.energy.solarWest.power },
+      solar: { power: snapshot.energy.solar.power },
       grid: { power: snapshot.energy.grid.power },
       battery: { power: snapshot.energy.battery.power },
       home: { power: snapshot.energy.home.power },

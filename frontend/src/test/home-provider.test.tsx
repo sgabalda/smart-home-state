@@ -1,73 +1,81 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HomeProvider } from "@/components/home/HomeProvider";
-import { useHomeData } from "@/lib/home-store";
 import { createMockHomeSnapshot } from "@/lib/home-mock";
-import type { HomeBootstrap, HomeDataPatch } from "@/lib/home-types";
+import { useHomeData, useSystemStatus } from "@/lib/home-store";
+import type { ServerMessage } from "@/generated/api-types";
+import type { HomeDataPatch } from "@/lib/home-types";
 
-const mocks = vi.hoisted(() => ({ load: vi.fn(), connect: vi.fn() }));
-vi.mock("@/lib/home-api", () => ({ loadHomeSnapshot: mocks.load }));
+const mocks = vi.hoisted(() => ({ connect: vi.fn() }));
 vi.mock("@/lib/home-socket", () => ({ connectHomeSocket: mocks.connect }));
 
 function Reading() {
-  return <output aria-label="Grid power">{useHomeData().energy.grid.power}</output>;
+  const gridPower = useHomeData().energy.grid.power;
+  const solarPower = useHomeData().energy.solar.power;
+  const systemStatus = useSystemStatus();
+  return (
+    <>
+      <output aria-label="Grid power">{gridPower}</output>
+      <output aria-label="Solar power">{solarPower}</output>
+      <output aria-label="Solar watts">{systemStatus?.solarWatts ?? "pending"}</output>
+    </>
+  );
 }
 
 afterEach(() => vi.resetAllMocks());
 
 describe("browser shared home provider", () => {
-  it("finishes HTTP bootstrap before accepting socket patches and cleans up on unmount", async () => {
-    let resolveBootstrap: ((value: HomeBootstrap) => void) | undefined;
-    mocks.load.mockImplementation(
-      () =>
-        new Promise<HomeBootstrap>((resolve) => {
-          resolveBootstrap = resolve;
-        }),
-    );
+  it("connects directly and applies server messages without replacing mock-only domains", async () => {
     let onPatch: ((patch: HomeDataPatch) => void) | undefined;
+    let onMessage: ((message: ServerMessage) => void) | undefined;
     const disconnect = vi.fn();
-    mocks.connect.mockImplementation((callbacks: { onPatch: (patch: HomeDataPatch) => void }) => {
-      onPatch = callbacks.onPatch;
-      return disconnect;
-    });
+    mocks.connect.mockImplementation(
+      (callbacks: {
+        onPatch: (patch: HomeDataPatch) => void;
+        onMessage: (message: ServerMessage) => void;
+      }) => {
+        onPatch = callbacks.onPatch;
+        onMessage = callbacks.onMessage;
+        return disconnect;
+      },
+    );
     const view = render(
       <HomeProvider>
         <Reading />
       </HomeProvider>,
     );
-    expect(mocks.connect).not.toHaveBeenCalled();
-    const snapshot = createMockHomeSnapshot(0);
-    snapshot.energy.grid.power = 825;
-    await act(async () => resolveBootstrap?.({ snapshot, source: "http" }));
-    await waitFor(() => expect(screen.getByLabelText("Grid power")).toHaveTextContent("825"));
+    await waitFor(() => expect(mocks.connect).toHaveBeenCalledTimes(1));
+    expect(screen.getByLabelText("Grid power")).toHaveTextContent(
+      String(createMockHomeSnapshot(0).energy.grid.power),
+    );
+    expect(screen.getByLabelText("Solar watts")).toHaveTextContent("pending");
+    const mockSolarPower = screen.getByLabelText("Solar power").textContent;
+    act(() =>
+      onMessage?.({
+        type: "snapshot",
+        data: { message: "Ready", solarWatts: 1800 },
+      }),
+    );
+    expect(screen.getByLabelText("Solar watts")).toHaveTextContent("1800");
+    expect(screen.getByLabelText("Solar power")).toHaveTextContent("1800");
+    expect(screen.getByLabelText("Solar power").textContent).not.toBe(mockSolarPower);
     expect(mocks.connect).toHaveBeenCalledTimes(1);
     act(() => onPatch?.({ energy: { grid: { power: 900 } } }));
     expect(screen.getByLabelText("Grid power")).toHaveTextContent("900");
     view.unmount();
     expect(disconnect).toHaveBeenCalledTimes(1);
-    const signal: unknown = mocks.load.mock.calls[0]?.[0];
-    expect(signal).toBeInstanceOf(AbortSignal);
-    if (!(signal instanceof AbortSignal)) throw new Error("Missing abort signal");
-    expect(signal.aborted).toBe(true);
   });
 
-  it("does not open a socket after unmounting while HTTP is pending", async () => {
-    let resolveBootstrap: ((value: HomeBootstrap) => void) | undefined;
-    mocks.load.mockImplementation(
-      () =>
-        new Promise<HomeBootstrap>((resolve) => {
-          resolveBootstrap = resolve;
-        }),
-    );
+  it("cleans up the socket connection when the provider unmounts", async () => {
+    const disconnect = vi.fn();
+    mocks.connect.mockReturnValue(disconnect);
     const view = render(
       <HomeProvider>
-        <Reading />
+        <></>
       </HomeProvider>,
     );
+    await waitFor(() => expect(mocks.connect).toHaveBeenCalledTimes(1));
     view.unmount();
-    await act(async () =>
-      resolveBootstrap?.({ snapshot: createMockHomeSnapshot(0), source: "mock" }),
-    );
-    expect(mocks.connect).not.toHaveBeenCalled();
+    expect(disconnect).toHaveBeenCalledTimes(1);
   });
 });

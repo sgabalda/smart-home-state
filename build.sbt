@@ -50,6 +50,8 @@ lazy val root = (project in file("."))
         repoRoot / "frontend" / "src" / "generated" / "api-types.ts"
       val generator =
         repoRoot / "frontend" / "node_modules" / ".bin" / "openapi-typescript"
+      val prettier =
+        repoRoot / "frontend" / "node_modules" / ".bin" / "prettier"
 
       IO.createDirectory(openApiFile.getParentFile)
       IO.createDirectory(generatedTypes.getParentFile)
@@ -86,7 +88,27 @@ lazy val root = (project in file("."))
 
       IO.append(
         generatedTypes,
-        "\nexport type SystemStatus = components[\"schemas\"][\"SystemStatus\"];\n"
+        "\nexport type SystemStatus = components[\"schemas\"][\"SystemStatus\"];\n" +
+          "export type ServerMessage =\n" +
+          "  | { type: \"snapshot\"; data: SystemStatus }\n" +
+          "  | { type: \"update\"; data: SystemStatus };\n"
       )
+
+      if (!prettier.exists) {
+        sys.error(
+          "prettier is missing; run `npm --prefix frontend install` first"
+        )
+      }
+
+      val formatExitCode = Process(
+        Seq(
+          prettier.getAbsolutePath,
+          "--write",
+          generatedTypes.getAbsolutePath
+        ),
+        repoRoot
+      ).!
+      if (formatExitCode != 0)
+        sys.error(s"prettier failed with exit code $formatExitCode")
     }
   )

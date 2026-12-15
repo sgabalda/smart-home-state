@@ -1,6 +1,6 @@
 ## Homeflow dashboard
 
-- Pages keep reading through src/lib/home-data.ts (useLiveHome), backed by one per-root HomeProvider store. Browser HTTP bootstrap and WebSocket adapters live in home-api.ts, home-transport.ts and home-socket.ts, with deterministic mocks until VITE_HOME_API_URL/VITE_HOME_WS_URL are configured. Bootstrap completes before the socket starts. Why: shared live state without stale HTTP responses overwriting socket updates.
+- Pages keep reading through src/lib/home-data.ts (useLiveHome), backed by one per-root HomeProvider store. The browser connects directly through home-socket.ts after hydration; generated server messages are validated in home-transport.ts. The HTTP /api/status contract remains available, but is not used for live bootstrap. Domains not yet migrated and all data without VITE_HOME_WS_URL continue using deterministic mocks.
 - Keep native TanStack Start SPA mode and root ssr:false; deploy only dist/client to static hosts. Build tooling may generate a server bundle, but no dashboard data path uses server functions.
 - Pages: / overview, /energy, /water, /loads; shared Tile (selection, gear, status icon), HistoryChart and SettingsDialog in src/components/home. Why: identical click/gear/chart behaviour across sections.
 - Shared header navigation uses the existing dropdown and Button on small screens and inline links from sm upwards. Why: accessible mobile navigation without horizontal scrolling.

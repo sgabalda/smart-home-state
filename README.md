@@ -16,7 +16,8 @@ This application has multiple inputs as events and as an output updates the item
 
 - `shared/` contains the Scala API models and Tapir endpoint contracts.
 - `backend/` contains the existing Scala application and its HTTP4s server.
-- `frontend/` contains the Vite/React application. Its API definitions are generated from the shared Tapir endpoint's OpenAPI schema.
+- `frontend/` contains the Vite/React application. HTTP API definitions and the server-to-client WebSocket message types are generated from shared backend contracts.
+- `firmware/` contains code for the microcontrollers of the different devices and features that require one.
 
 To install frontend dependencies, generate the TypeScript API types, and check the frontend:
 
@@ -26,7 +27,7 @@ npm --prefix frontend run sync-types
 npm --prefix frontend run typecheck
 ```
 
-`sync-types` invokes `sbt generateTsTypes`, which compiles `shared`, writes the endpoint's OpenAPI schema, then runs `openapi-typescript` to create `frontend/src/generated/api-types.ts`. The frontend dev server proxies `/api` to the backend's default port, 8081.
+`sync-types` invokes `sbt generateTsTypes`, which compiles `shared`, writes the HTTP endpoint's OpenAPI schema, then runs `openapi-typescript` to create `frontend/src/generated/api-types.ts` and adds the shared WebSocket message envelope. The HTTP `/api/status` contract remains available; live data uses `/ws`.
 
 GitHub release builds publish matching multi-platform backend and frontend images to GHCR with the same release tag. Only after both versioned images are published does the workflow promote their `stable` tags; Watchtower monitors both services and updates them on the Raspberry Pi. The server only needs Docker Compose and the deployment configuration; it does not need the repository source code. Compose uses one `SHS_VERSION` value for both images, defaulting to `stable`, so they cannot be configured to track different channels.
 

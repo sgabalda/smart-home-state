@@ -28,8 +28,7 @@ export const Route = createFileRoute("/energy")({
 });
 
 const labels: Record<string, string> = {
-  solarEast: "Solar east",
-  solarWest: "Solar west",
+  solar: "Solar",
   grid: "Grid",
   battery: "Battery",
   home: "Home",
@@ -51,28 +50,16 @@ function Energy() {
           onSettings={() => setOpen(true)}
           nodes={[
             {
-              id: "solarEast",
-              label: labels["solarEast"]!,
+              id: "solar",
+              label: labels["solar"]!,
               icon: Sun,
               tone: "solar",
-              col: 1,
+              col: 2,
               row: 1,
-              flow: e.solarEast.power,
-              value: fmtW(e.solarEast.power),
-              details: <>Today {kwh(e.solarEast.today)}</>,
-              status: e.solarEast.status,
-            },
-            {
-              id: "solarWest",
-              label: labels["solarWest"]!,
-              icon: Sun,
-              tone: "solar",
-              col: 3,
-              row: 1,
-              flow: e.solarWest.power,
-              value: fmtW(e.solarWest.power),
-              details: <>Today {kwh(e.solarWest.today)}</>,
-              status: e.solarWest.status,
+              flow: e.solar.power,
+              value: fmtW(e.solar.power),
+              details: <>Today {kwh(e.solar.today)}</>,
+              status: e.solar.status,
             },
             {
               id: "grid",

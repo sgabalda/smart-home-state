@@ -61,8 +61,7 @@ export const chartMeta: Record<
     max?: number;
   }
 > = {
-  solarEast: { title: "Solar east power", seed: 1, base: 1200, amp: 1200, unit: "W", min: 0 },
-  solarWest: { title: "Solar west power", seed: 2, base: 900, amp: 900, unit: "W", min: 0 },
+  solar: { title: "Solar production", seed: 1, base: 3050, amp: 1200, unit: "W", min: 0 },
   grid: { title: "Grid power (+import / −export)", seed: 3, base: 0, amp: 1500, unit: "W" },
   battery: {
     title: "Battery state of charge",
@@ -97,12 +96,8 @@ const loadSettings = (max: number): SettingField[] => [
 ];
 
 export const settingsFor: Record<string, SettingField[]> = {
-  solarEast: [
-    { key: "peak", label: "Peak power", kind: "number", value: 3000, unit: "Wp" },
-    { key: "alerts", label: "Low production alerts", kind: "switch", value: true },
-  ],
-  solarWest: [
-    { key: "peak", label: "Peak power", kind: "number", value: 2400, unit: "Wp" },
+  solar: [
+    { key: "peak", label: "Peak power", kind: "number", value: 5400, unit: "Wp" },
     { key: "alerts", label: "Low production alerts", kind: "switch", value: true },
   ],
   grid: [

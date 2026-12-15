@@ -1,11 +1,24 @@
 import { createMockHomePatch } from "./home-mock";
-import { transformWsMessage } from "./home-transport";
+import { transformMockPatch, transformServerMessage } from "./home-transport";
+import type { ServerMessage } from "@/generated/api-types";
 import type { HomeConnectionStatus, HomeDataPatch } from "./home-types";
+
+const CONNECTION_STABLE_PERIOD = 10_000;
+
+let stableTimer: number | undefined;
 
 type SocketCallbacks = {
   onStatus: (status: HomeConnectionStatus) => void;
   onPatch: (patch: HomeDataPatch) => void;
+  onMessage: (message: ServerMessage) => void;
 };
+
+function toWebSocketUrl(url: string): string {
+  const resolved = new URL(url, window.location.href);
+  if (resolved.protocol === "http:") resolved.protocol = "ws:";
+  if (resolved.protocol === "https:") resolved.protocol = "wss:";
+  return resolved.toString();
+}
 
 function connectMockSocket(callbacks: SocketCallbacks): () => void {
   let tick = 0;
@@ -14,7 +27,7 @@ function connectMockSocket(callbacks: SocketCallbacks): () => void {
   const interval = window.setInterval(() => {
     tick += 1;
     // Mock messages go through the same parser and store path as real messages.
-    callbacks.onPatch(transformWsMessage(createMockHomePatch(tick)));
+    callbacks.onPatch(transformMockPatch(createMockHomePatch(tick)));
   }, 3000);
 
   return () => window.clearInterval(interval);
@@ -43,7 +56,7 @@ function connectRealSocket(url: string, callbacks: SocketCallbacks): () => void 
 
     let nextSocket: WebSocket;
     try {
-      nextSocket = new WebSocket(url);
+      nextSocket = new WebSocket(toWebSocketUrl(url));
     } catch {
       scheduleReconnect();
       return;
@@ -52,14 +65,23 @@ function connectRealSocket(url: string, callbacks: SocketCallbacks): () => void 
 
     nextSocket.onopen = () => {
       if (socket !== nextSocket || disposed) return;
-      retryCount = 0;
+
       callbacks.onStatus("connected");
+
+      // Only reset backoff after a stable connection.
+      stableTimer = window.setTimeout(() => {
+        if (socket === nextSocket && nextSocket.readyState === WebSocket.OPEN && !disposed) {
+          retryCount = 0;
+        }
+
+        stableTimer = undefined;
+      }, CONNECTION_STABLE_PERIOD);
     };
     nextSocket.onmessage = (event) => {
       if (socket !== nextSocket || disposed) return;
       try {
         const raw: unknown = JSON.parse(String(event.data));
-        callbacks.onPatch(transformWsMessage(raw));
+        callbacks.onMessage(transformServerMessage(raw));
         callbacks.onStatus("connected");
       } catch (error) {
         callbacks.onStatus("error");
@@ -71,6 +93,12 @@ function connectRealSocket(url: string, callbacks: SocketCallbacks): () => void 
     };
     nextSocket.onclose = () => {
       if (socket !== nextSocket || disposed) return;
+
+      if (stableTimer !== undefined) {
+        window.clearTimeout(stableTimer);
+        stableTimer = undefined;
+      }
+
       socket = undefined;
       scheduleReconnect();
     };
@@ -81,6 +109,9 @@ function connectRealSocket(url: string, callbacks: SocketCallbacks): () => void 
   return () => {
     disposed = true;
     if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+    if (stableTimer !== undefined) {
+      window.clearTimeout(stableTimer);
+    }
     if (socket) {
       socket.onopen = null;
       socket.onmessage = null;
