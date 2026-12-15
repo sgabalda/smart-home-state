@@ -3,6 +3,10 @@ import { transformMockPatch, transformServerMessage } from "./home-transport";
 import type { ServerMessage } from "@/generated/api-types";
 import type { HomeConnectionStatus, HomeDataPatch } from "./home-types";
 
+const CONNECTION_STABLE_PERIOD = 10_000;
+
+let stableTimer: number | undefined;
+
 type SocketCallbacks = {
   onStatus: (status: HomeConnectionStatus) => void;
   onPatch: (patch: HomeDataPatch) => void;
@@ -61,8 +65,17 @@ function connectRealSocket(url: string, callbacks: SocketCallbacks): () => void 
 
     nextSocket.onopen = () => {
       if (socket !== nextSocket || disposed) return;
-      retryCount = 0;
+
       callbacks.onStatus("connected");
+
+      // Only reset backoff after a stable connection.
+      stableTimer = window.setTimeout(() => {
+        if (socket === nextSocket && nextSocket.readyState === WebSocket.OPEN && !disposed) {
+          retryCount = 0;
+        }
+
+        stableTimer = undefined;
+      }, CONNECTION_STABLE_PERIOD);
     };
     nextSocket.onmessage = (event) => {
       if (socket !== nextSocket || disposed) return;
@@ -80,6 +93,12 @@ function connectRealSocket(url: string, callbacks: SocketCallbacks): () => void 
     };
     nextSocket.onclose = () => {
       if (socket !== nextSocket || disposed) return;
+
+      if (stableTimer !== undefined) {
+        window.clearTimeout(stableTimer);
+        stableTimer = undefined;
+      }
+
       socket = undefined;
       scheduleReconnect();
     };
@@ -90,6 +109,9 @@ function connectRealSocket(url: string, callbacks: SocketCallbacks): () => void 
   return () => {
     disposed = true;
     if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+    if (stableTimer !== undefined) {
+      window.clearTimeout(stableTimer);
+    }
     if (socket) {
       socket.onopen = null;
       socket.onmessage = null;
