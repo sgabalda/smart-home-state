@@ -63,12 +63,11 @@ object VictronManager {
       producer: VictronMqttProducer,
       converter: VictronMessagesConverter,
       config: VictronMqttConfig
-  ): VictronManager = {
+  ): VictronManager =
     Impl(
       producer,
       consumer,
       converter,
       config.gridSetpointWriteTopic.replace("{portalId}", config.portalId)
     )
-  }
 }

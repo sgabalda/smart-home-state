@@ -17,11 +17,22 @@ private[power] object GridSetpointProcessor {
         eventData: Event.EventData,
         timestamp: Instant
     ): (State, Set[Action]) = eventData match
-      case StartupEvent =>
+      case StartupEvent => {
+        val currentSetpoint =
+          state.powerManagement.gridSetpoint.filter(_.isFinite)
+        val resumeSetpointAction =
+          state.powerManagement.gridSetpointGoal
+            .filter(_.isFinite)
+            .filter(goal => !currentSetpoint.contains(goal))
+            .map(goal => Action.SetGridSetpoint(goal, currentSetpoint))
+            .toSet
+        val newState =
+          state.modify(_.powerManagement.gridSetpoint).setTo(None)
         (
-          state.modify(_.powerManagement.gridSetpoint).setTo(None),
-          Set(Action.SetUIItemValue(item, "-"))
+          newState,
+          Set(Action.SetUIItemValue(item, "-")) ++ resumeSetpointAction
         )
+      }
       case Event.Victron.GridSetpointReported(value) if value.isFinite =>
         (
           state.modify(_.powerManagement.gridSetpoint).setTo(Some(value)),

@@ -4,6 +4,7 @@ import calespiga.ErrorManager
 import calespiga.model.Action
 import calespiga.model.Event.FeedbackEventData
 import calespiga.mqtt.ActionToMqttProducer
+import calespiga.mqtt.victron.GridSetpointController
 import calespiga.ui.UserInterfaceManager
 import cats.effect.IO
 import cats.effect.std.Queue
@@ -24,7 +25,8 @@ object DirectExecutor {
   final case class Impl(
       uiManager: UserInterfaceManager,
       mqttProducer: ActionToMqttProducer,
-      feedbackQueue: Queue[IO, FeedbackEventData]
+      feedbackQueue: Queue[IO, FeedbackEventData],
+      gridSetpointController: GridSetpointController
   ) extends DirectExecutor {
 
     private given logger: Logger[IO] = Slf4jLogger.getLogger[IO]
@@ -39,6 +41,9 @@ object DirectExecutor {
         case a: Action.SendMqttStringMessage =>
           logger.debug(s"Sending MQTT message: $a") *>
             mqttProducer.actionToMqtt(a)
+        case Action.SetGridSetpoint(value, currentValue) =>
+          logger.debug(s"Setting Victron grid setpoint goal to $value") *>
+            gridSetpointController.setGoal(value, currentValue)
         case Action.SendNotification(id, message, repeatInterval) =>
           logger.debug(
             s"Sending notification: $id, $message, $repeatInterval"
@@ -67,7 +72,8 @@ object DirectExecutor {
   def apply(
       uiManager: UserInterfaceManager,
       mqttProducer: ActionToMqttProducer,
-      feedbackQueue: Queue[IO, FeedbackEventData]
+      feedbackQueue: Queue[IO, FeedbackEventData],
+      gridSetpointController: GridSetpointController
   ): DirectExecutor =
-    Impl(uiManager, mqttProducer, feedbackQueue)
+    Impl(uiManager, mqttProducer, feedbackQueue, gridSetpointController)
 }
