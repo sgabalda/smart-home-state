@@ -9,6 +9,7 @@ import cats.effect.IO
 import fs2.Stream
 import java.nio.charset.StandardCharsets
 import munit.CatsEffectSuite
+import scala.concurrent.duration.*
 
 class VictronManagerSuite extends CatsEffectSuite {
 
@@ -23,6 +24,8 @@ class VictronManagerSuite extends CatsEffectSuite {
     acOutFrequencyTopic = "",
     gridSetpointWriteTopic =
       "W/{portalId}/settings/0/Settings/CGwacs/AcPowerSetPoint",
+    gridSetpointRampStepWatts = 300f,
+    gridSetpointRampStepInterval = 1.second,
     clientId = "test-client",
     keepAlive = 30,
     username = "user",

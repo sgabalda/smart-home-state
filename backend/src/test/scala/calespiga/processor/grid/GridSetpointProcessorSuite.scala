@@ -1,4 +1,4 @@
-package calespiga.processor.power
+package calespiga.processor.grid
 
 import calespiga.model.Action
 import calespiga.model.Event
@@ -6,7 +6,6 @@ import calespiga.model.State
 import calespiga.processor.ProcessorConfigHelper
 import com.softwaremill.quicklens.*
 import java.time.Instant
-import java.time.ZoneId
 import munit.CatsEffectSuite
 
 class GridSetpointProcessorSuite extends CatsEffectSuite {
@@ -85,18 +84,17 @@ class GridSetpointProcessorSuite extends CatsEffectSuite {
     assertEquals(actions, Set[Action](Action.SetUIItemValue(item, "-")))
   }
 
-  test("power processor wires grid setpoint updates") {
-    val powerProcessor = PowerProcessor(
-      ProcessorConfigHelper.powerProcessorConfig,
-      ZoneId.of("UTC"),
-      Set.empty
-    )
+  test("grid processor wires grid setpoint updates") {
+    val gridProcessor = GridProcessor(ProcessorConfigHelper.gridConfig)
 
-    powerProcessor
-      .process(State(), Event.Victron.GridSetpointReported(500f), now)
-      .map { case (newState, actions) =>
-        assertEquals(newState.powerManagement.gridSetpoint, Some(500f))
-        assert(actions.contains(Action.SetUIItemValue(item, "500")))
-      }
+    val (newState, actions) =
+      gridProcessor.process(
+        State(),
+        Event.Victron.GridSetpointReported(500f),
+        now
+      )
+
+    assertEquals(newState.powerManagement.gridSetpoint, Some(500f))
+    assert(actions.contains(Action.SetUIItemValue(item, "500")))
   }
 }

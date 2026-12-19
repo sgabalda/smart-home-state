@@ -42,6 +42,8 @@ final case class VictronMqttConfig(
     batteriesTopic: String,
     acOutFrequencyTopic: String,
     gridSetpointWriteTopic: String,
+    gridSetpointRampStepWatts: Float,
+    gridSetpointRampStepInterval: FiniteDuration,
     clientId: String,
     keepAlive: Int,
     username: String,
@@ -112,8 +114,7 @@ final case class PowerProcessorConfig(
     powerAvailable: PowerAvailableProcessorConfig,
     energyToday: PowerEnergyTodayConfig,
     dynamicPower: DynamicPowerProcessorConfig,
-    acOutFrequencyItem: String,
-    gridSetpointItem: String
+    acOutFrequencyItem: String
 ) derives ConfigReader
 
 final case class PowerEnergyTodayConfig(
@@ -279,5 +280,6 @@ final case class PondPumpConfig(
 
 final case class GridConfig(
     tariffItem: String,
-    availablePower: Float // as there is the same power currently available for all the grid tariffs, we can configure it here
+    availablePower: Float, // as there is the same power currently available for all the grid tariffs, we can configure it here
+    gridSetpointItem: String
 ) derives ConfigReader

@@ -79,7 +79,11 @@ object AppResources {
           victronMessagesConverter,
           appConfig.victronMqttConfig
         )
-      gridSetpointController <- GridSetpointController(victronManager)
+      gridSetpointController <- GridSetpointController(
+        victronManager,
+        appConfig.victronMqttConfig.gridSetpointRampStepWatts,
+        appConfig.victronMqttConfig.gridSetpointRampStepInterval
+      )
       mqttInputProcessor = MqttToEventInputProcessor(
         mqttConsumer,
         inputTopicsManager.inputTopicsConversions

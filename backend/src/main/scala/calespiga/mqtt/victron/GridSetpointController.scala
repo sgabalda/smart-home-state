@@ -3,9 +3,9 @@ package calespiga.mqtt.victron
 import cats.effect.IO
 import cats.effect.Ref
 import cats.effect.Resource
+import cats.effect.ResourceIO
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
-import scala.concurrent.duration.*
 import scala.concurrent.duration.FiniteDuration
 
 trait GridSetpointController {
@@ -13,9 +13,6 @@ trait GridSetpointController {
 }
 
 object GridSetpointController {
-
-  private val defaultStepWatts = 300f
-  private val defaultStepInterval = 1.second
 
   private final case class ControllerState(
       goal: Option[Float] = None,
@@ -81,10 +78,24 @@ object GridSetpointController {
 
   def apply(
       victronManager: VictronManager,
-      stepWatts: Float = defaultStepWatts,
-      stepInterval: FiniteDuration = defaultStepInterval
-  ): Resource[IO, GridSetpointController] =
+      stepWatts: Float,
+      stepInterval: FiniteDuration
+  ): ResourceIO[GridSetpointController] =
     for {
+      _ <- Resource.eval(
+        IO.raiseUnless(stepWatts.isFinite && stepWatts > 0f)(
+          new IllegalArgumentException(
+            "Grid setpoint ramp step watts must be finite and greater than zero"
+          )
+        )
+      )
+      _ <- Resource.eval(
+        IO.raiseUnless(stepInterval.length > 0)(
+          new IllegalArgumentException(
+            "Grid setpoint ramp step interval must be greater than zero"
+          )
+        )
+      )
       state <- Resource.eval(Ref.of[IO, ControllerState](ControllerState()))
       controller = new Impl(
         victronManager.setGridSetpoint,

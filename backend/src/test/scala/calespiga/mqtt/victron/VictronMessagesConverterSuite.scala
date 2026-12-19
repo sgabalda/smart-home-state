@@ -4,6 +4,7 @@ import calespiga.config.VictronMqttConfig
 import calespiga.model.Event
 import calespiga.model.VictronMqttMessage
 import munit.FunSuite
+import scala.concurrent.duration.*
 
 class VictronMessagesConverterSuite extends FunSuite {
 
@@ -19,6 +20,8 @@ class VictronMessagesConverterSuite extends FunSuite {
     acOutFrequencyTopic = "N/{portalId}/vebus/275/Ac/Out/L1/F",
     gridSetpointWriteTopic =
       "W/{portalId}/settings/0/Settings/CGwacs/AcPowerSetPoint",
+    gridSetpointRampStepWatts = 300f,
+    gridSetpointRampStepInterval = 1.second,
     clientId = "test-client",
     keepAlive = 30,
     username = "user",

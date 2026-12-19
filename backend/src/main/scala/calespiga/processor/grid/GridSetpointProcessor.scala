@@ -1,4 +1,4 @@
-package calespiga.processor.power
+package calespiga.processor.grid
 
 import calespiga.model.Action
 import calespiga.model.Event
@@ -8,7 +8,7 @@ import calespiga.processor.SingleProcessor
 import com.softwaremill.quicklens.*
 import java.time.Instant
 
-private[power] object GridSetpointProcessor {
+private[processor] object GridSetpointProcessor {
 
   private final case class Impl(item: String) extends SingleProcessor {
 
