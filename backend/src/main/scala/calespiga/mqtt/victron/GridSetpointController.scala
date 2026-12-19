@@ -65,8 +65,8 @@ object GridSetpointController {
             lastPublishedValue = Some(startingValue)
           )
         }
-    //in finish, explicitly set the final goal on a single step. This is deliberated, 
-    //so then the ramp is done by the inverter itself but the goal is respected.
+    // in finish, explicitly set the final goal on a single step. This is deliberated,
+    // so then the ramp is done by the inverter itself but the goal is respected.
     def finish: IO[Unit] =
       state.get.flatMap {
         case ControllerState(Some(goal), Some(lastPublished))
