@@ -1,28 +1,14 @@
-package calespiga.processor.power
+package calespiga.processor.grid
 
-import calespiga.ErrorManager
 import calespiga.model.Action
 import calespiga.model.Event
-import calespiga.model.Event.Victron.VictronEventData
 import calespiga.model.State
-import calespiga.mqtt.victron.VictronManager
 import calespiga.processor.ProcessorConfigHelper
-import cats.effect.IO
 import com.softwaremill.quicklens.*
-import fs2.Stream
 import java.time.Instant
-import java.time.ZoneId
 import munit.CatsEffectSuite
 
 class GridSetpointProcessorSuite extends CatsEffectSuite {
-
-  private val victronManager = new VictronManager {
-    override def inputEventsStream
-        : Stream[IO, Either[ErrorManager.Error, VictronEventData]] =
-      Stream.empty
-
-    override def setGridSetpoint(value: Float): IO[Unit] = IO.unit
-  }
 
   private val item = "power/gridSetpoint"
   private val processor = GridSetpointProcessor(item)
@@ -37,6 +23,40 @@ class GridSetpointProcessorSuite extends CatsEffectSuite {
 
     assertEquals(newState.powerManagement.gridSetpoint, Some(500f))
     assertEquals(actions, Set[Action](Action.SetUIItemValue(item, "500")))
+  }
+
+  test("startup resumes a saved goal from the last reported setpoint") {
+    val state = State()
+      .modify(_.powerManagement.gridSetpoint)
+      .setTo(Some(900f))
+      .modify(_.powerManagement.gridSetpointGoal)
+      .setTo(Some(1200f))
+
+    val (newState, actions) =
+      processor.process(state, Event.System.StartupEvent, now)
+
+    assertEquals(newState.powerManagement.gridSetpoint, None)
+    assertEquals(newState.powerManagement.gridSetpointGoal, Some(1200f))
+    assertEquals(
+      actions,
+      Set[Action](
+        Action.SetUIItemValue(item, "-"),
+        Action.SetGridSetpoint(1200f, Some(900f))
+      )
+    )
+  }
+
+  test("startup does not restart a goal already reached") {
+    val state = State()
+      .modify(_.powerManagement.gridSetpoint)
+      .setTo(Some(1200f))
+      .modify(_.powerManagement.gridSetpointGoal)
+      .setTo(Some(1200f))
+
+    val (_, actions) =
+      processor.process(state, Event.System.StartupEvent, now)
+
+    assertEquals(actions, Set[Action](Action.SetUIItemValue(item, "-")))
   }
 
   test("non-finite grid setpoint is ignored") {
@@ -64,19 +84,17 @@ class GridSetpointProcessorSuite extends CatsEffectSuite {
     assertEquals(actions, Set[Action](Action.SetUIItemValue(item, "-")))
   }
 
-  test("power processor wires grid setpoint updates") {
-    val powerProcessor = PowerProcessor(
-      ProcessorConfigHelper.powerProcessorConfig,
-      ZoneId.of("UTC"),
-      Set.empty,
-      victronManager
-    )
+  test("grid processor wires grid setpoint updates") {
+    val gridProcessor = GridProcessor(ProcessorConfigHelper.gridConfig)
 
-    powerProcessor
-      .process(State(), Event.Victron.GridSetpointReported(500f), now)
-      .map { case (newState, actions) =>
-        assertEquals(newState.powerManagement.gridSetpoint, Some(500f))
-        assert(actions.contains(Action.SetUIItemValue(item, "500")))
-      }
+    val (newState, actions) =
+      gridProcessor.process(
+        State(),
+        Event.Victron.GridSetpointReported(500f),
+        now
+      )
+
+    assertEquals(newState.powerManagement.gridSetpoint, Some(500f))
+    assert(actions.contains(Action.SetUIItemValue(item, "500")))
   }
 }

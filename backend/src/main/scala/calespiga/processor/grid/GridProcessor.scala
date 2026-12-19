@@ -12,4 +12,5 @@ object GridProcessor {
   ): SingleProcessor =
     GridTariffProcessor(config)
       .andThen(GridAvailablePowerProcessor(config))
+      .andThen(GridSetpointProcessor(config.gridSetpointItem))
 }

@@ -36,6 +36,11 @@ object Action {
       message: String
   ) extends Direct
 
+  case class SetGridSetpoint(
+      value: Float,
+      currentValue: Option[Float] = None
+  ) extends Direct
+
   /** Send a notification to the user. Processors may repeat the notification on
     * each execution blindly, and the repeatInterval indicates how often it will
     * be resent to the user. If None, the notification is repeated using the

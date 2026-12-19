@@ -11,6 +11,7 @@ import calespiga.model.State
 import calespiga.mqtt.ActionToMqttProducer
 import calespiga.mqtt.InputTopicsManager
 import calespiga.mqtt.MqttToEventInputProcessor
+import calespiga.mqtt.victron.GridSetpointController
 import calespiga.mqtt.victron.VictronManager
 import calespiga.mqtt.victron.VictronMessagesConverter
 import calespiga.persistence.StatePersistence
@@ -78,6 +79,11 @@ object AppResources {
           victronMessagesConverter,
           appConfig.victronMqttConfig
         )
+      gridSetpointController <- GridSetpointController(
+        victronManager,
+        appConfig.victronMqttConfig.gridSetpointRampStepWatts,
+        appConfig.victronMqttConfig.gridSetpointRampStepInterval
+      )
       mqttInputProcessor = MqttToEventInputProcessor(
         mqttConsumer,
         inputTopicsManager.inputTopicsConversions
@@ -102,7 +108,8 @@ object AppResources {
       directExecutor = DirectExecutor(
         userInterfaceManager,
         mqttActionToProducer,
-        feedbackQueue
+        feedbackQueue,
+        gridSetpointController
       )
       errorManager <- ErrorManager()
       scheduledExecutor <- ScheduledExecutor(directExecutor, errorManager)
@@ -119,8 +126,7 @@ object AppResources {
       zoneId = ZoneId.of(appConfig.system.timezone)
       processor = StateProcessor(
         appConfig.processor,
-        zoneId,
-        victronManager
+        zoneId
       )
       _ <- Endpoints(stateRef, healthStatusManager, appConfig.httpServerConfig)
       tariffSource = GridTariffSource(zoneId)

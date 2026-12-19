@@ -1,7 +1,6 @@
 package calespiga.processor.power
 
 import calespiga.config.PowerProcessorConfig
-import calespiga.mqtt.victron.VictronManager
 import calespiga.processor.EffectfulProcessor
 import calespiga.processor.power.dynamic.DynamicConsumerOrderer
 import calespiga.processor.power.dynamic.DynamicPowerConsumer
@@ -13,11 +12,9 @@ object PowerProcessor {
   def apply(
       config: PowerProcessorConfig,
       zoneId: ZoneId,
-      dynamicConsumers: Set[DynamicPowerConsumer],
-      victronManager: VictronManager
+      dynamicConsumers: Set[DynamicPowerConsumer]
   ): EffectfulProcessor =
     ACOutFrequencyProcessor(config.acOutFrequencyItem).toEffectful
-      .andThen(GridSetpointProcessor(config.gridSetpointItem).toEffectful)
       .andThen(
         PowerAvailableProcessor(config.powerAvailable, zoneId).toEffectful
       )
@@ -28,8 +25,7 @@ object PowerProcessor {
               DynamicConsumerOrderer(),
               dynamicConsumers,
               config.dynamicPower,
-              config.powerAvailable.acOutFrequencyMaxAge,
-              victronManager
+              config.powerAvailable.acOutFrequencyMaxAge
             ).andThen(DynamicPowerPriorityProcessor().toEffectful)
           )
       )

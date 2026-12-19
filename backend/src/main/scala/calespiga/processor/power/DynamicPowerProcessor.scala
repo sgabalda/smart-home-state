@@ -5,7 +5,6 @@ import calespiga.model.Action
 import calespiga.model.Event
 import calespiga.model.Event.System.StartupEvent
 import calespiga.model.State
-import calespiga.mqtt.victron.VictronManager
 import calespiga.processor.EffectfulProcessor
 import calespiga.processor.power.dynamic.DynamicConsumerOrderer
 import calespiga.processor.power.dynamic.DynamicPowerConsumer
@@ -26,8 +25,7 @@ object DynamicPowerProcessor {
       consumerOrderer: DynamicConsumerOrderer,
       consumers: Set[DynamicPowerConsumer],
       config: DynamicPowerProcessorConfig,
-      acOutFrequencyMaxAge: FiniteDuration,
-      victronManager: VictronManager
+      acOutFrequencyMaxAge: FiniteDuration
   ) extends EffectfulProcessor {
 
     private def processDynamicPower(
@@ -122,12 +120,30 @@ object DynamicPowerProcessor {
         _ <- logger.info(
           s"Dynamic power processing completed. Total dynamic power used: $totalDynamicPowerUsed, remaining power: $remainingPower"
         )
+        updatedGridSetpointGoal = updateGridSetpointGoal(
+          state.powerManagement.gridSetpointGoal,
+          totalDynamicPowerUsed.grid
+        )
+        stateWithGridSetpointGoal = updatedGridSetpointGoal match
+          case Some(goal) =>
+            finalState
+              .modify(_.powerManagement.gridSetpointGoal)
+              .setTo(Some(goal))
+          case None => finalState
+        gridSetpointActions = updatedGridSetpointGoal
+          .map(goal =>
+            Action.SetGridSetpoint(
+              goal,
+              state.powerManagement.gridSetpoint
+            )
+          )
+          .toSet
       } yield (
-        finalState,
+        stateWithGridSetpointGoal,
         finalActions + Action.SetUIItemValue(
           config.dynamicFVPowerUsedItem,
           totalDynamicPowerUsed.fv.toString
-        ),
+        ) ++ gridSetpointActions,
         totalDynamicPowerUsed
       )
 
@@ -178,10 +194,6 @@ object DynamicPowerProcessor {
             unusedFvPower,
             unusedGridPower
           )
-        _ <- updateGridSetpointIfNeeded(
-          state.powerManagement.gridSetpoint,
-          totalDynamicUsed.grid
-        )
         stateWithLastCycle = stateAfter
           .modify(_.powerManagement.dynamic.lastCycleAt)
           .setTo(Some(timestamp))
@@ -189,14 +201,14 @@ object DynamicPowerProcessor {
       } yield (stateWithLastCycle, actions)
     }
 
-    private def updateGridSetpointIfNeeded(
-        currentGridSetpoint: Option[Float],
+    private def updateGridSetpointGoal(
+        currentGridSetpointGoal: Option[Float],
         requiredGridPower: Float
-    ): IO[Unit] =
+    ): Option[Float] =
       if (!requiredGridPower.isFinite || requiredGridPower < 0f)
-        IO.unit
+        None
       else {
-        val isAlreadySet = currentGridSetpoint
+        val isAlreadySet = currentGridSetpointGoal
           .filter(_.isFinite)
           .exists { current =>
             if (requiredGridPower == 0f) current == 0f
@@ -204,8 +216,7 @@ object DynamicPowerProcessor {
               math.abs(requiredGridPower - current) <=
                 config.gridSetpointChangeWindowWatts
           }
-        if (isAlreadySet) IO.unit
-        else victronManager.setGridSetpoint(requiredGridPower)
+        if (isAlreadySet) None else Some(requiredGridPower)
       }
 
     override def process(
@@ -310,15 +321,13 @@ object DynamicPowerProcessor {
       consumerOrderer: DynamicConsumerOrderer,
       consumers: Set[DynamicPowerConsumer],
       config: DynamicPowerProcessorConfig,
-      acOutFrequencyMaxAge: FiniteDuration,
-      victronManager: VictronManager
+      acOutFrequencyMaxAge: FiniteDuration
   ): EffectfulProcessor =
     Impl(
       consumerOrderer,
       consumers,
       config,
-      acOutFrequencyMaxAge,
-      victronManager
+      acOutFrequencyMaxAge
     )
 
 }

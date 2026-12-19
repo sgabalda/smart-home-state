@@ -1,4 +1,4 @@
-package calespiga.processor.power
+package calespiga.processor.grid
 
 import calespiga.model.Action
 import calespiga.model.Event
@@ -8,7 +8,7 @@ import calespiga.processor.SingleProcessor
 import com.softwaremill.quicklens.*
 import java.time.Instant
 
-private[power] object GridSetpointProcessor {
+private[processor] object GridSetpointProcessor {
 
   private final case class Impl(item: String) extends SingleProcessor {
 
@@ -17,11 +17,22 @@ private[power] object GridSetpointProcessor {
         eventData: Event.EventData,
         timestamp: Instant
     ): (State, Set[Action]) = eventData match
-      case StartupEvent =>
+      case StartupEvent => {
+        val currentSetpoint =
+          state.powerManagement.gridSetpoint.filter(_.isFinite)
+        val resumeSetpointAction =
+          state.powerManagement.gridSetpointGoal
+            .filter(_.isFinite)
+            .filter(goal => !currentSetpoint.contains(goal))
+            .map(goal => Action.SetGridSetpoint(goal, currentSetpoint))
+            .toSet
+        val newState =
+          state.modify(_.powerManagement.gridSetpoint).setTo(None)
         (
-          state.modify(_.powerManagement.gridSetpoint).setTo(None),
-          Set(Action.SetUIItemValue(item, "-"))
+          newState,
+          Set(Action.SetUIItemValue(item, "-")) ++ resumeSetpointAction
         )
+      }
       case Event.Victron.GridSetpointReported(value) if value.isFinite =>
         (
           state.modify(_.powerManagement.gridSetpoint).setTo(Some(value)),
