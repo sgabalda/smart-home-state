@@ -522,6 +522,10 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
       powerDiscarded = powerDiscarded,
       availableGridPower = 60f
     )
+      .modify(_.powerManagement.production.powerProduced)
+      .setTo(Some(20f))
+      .modify(_.powerManagement.production.powerProducedLastUpdate)
+      .setTo(Some(now))
     val event = powerUpdateEvent
 
     processor
@@ -555,6 +559,10 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
       powerFromNetwork = -30f,
       availableGridPower = 60f
     )
+      .modify(_.powerManagement.production.powerProduced)
+      .setTo(Some(30f))
+      .modify(_.powerManagement.production.powerProducedLastUpdate)
+      .setTo(Some(now))
     val event = powerUpdateEvent
 
     processor
@@ -587,6 +595,10 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
       powerFromNetwork = -20f,
       availableGridPower = 60f
     )
+      .modify(_.powerManagement.production.powerProduced)
+      .setTo(Some(20f))
+      .modify(_.powerManagement.production.powerProducedLastUpdate)
+      .setTo(Some(now))
 
     processor
       .process(state, Event.Victron.GridPowerReported(-20f), now)
@@ -706,6 +718,127 @@ class DynamicPowerProcessorSuite extends CatsEffectSuite {
           "Dynamic power should include 624.5 W of grid headroom plus 2034.7 W already used"
         )
       )
+  }
+
+  test(
+    "DynamicPowerProcessor does not count grid export as FV without solar production"
+  ) {
+    val powerOffered = ListBuffer.empty[Power]
+    val consumer = DynamicPowerConsumerStub(
+      usePowerStub = (state, power, _) => {
+        powerOffered += power
+        DynamicPowerResult(state, Set.empty, Power.zero)
+      }
+    )
+    val orderer = DynamicConsumerOrdererStub(
+      orderConsumersStub = (_, _) => Seq(consumer)
+    )
+    val processor =
+      getDynamicPowerProcessor(orderer, Set(consumer), processorConfig)
+    val state = powerState(
+      powerDiscarded = 0f,
+      powerFromNetwork = -40f,
+      availableGridPower = 3000f
+    )
+      .modify(_.powerManagement.production.powerProduced)
+      .setTo(Some(0f))
+      .modify(_.powerManagement.production.powerProducedLastUpdate)
+      .setTo(Some(now))
+
+    processor
+      .process(state, Event.Victron.DynamicPowerCycleDue, now)
+      .map(_ => assertEquals(powerOffered.head, Power.ofGrid(3000f)))
+  }
+
+  test(
+    "DynamicPowerProcessor caps grid-export FV at fresh solar production"
+  ) {
+    val powerOffered = ListBuffer.empty[Power]
+    val consumer = DynamicPowerConsumerStub(
+      usePowerStub = (state, power, _) => {
+        powerOffered += power
+        DynamicPowerResult(state, Set.empty, Power.zero)
+      }
+    )
+    val orderer = DynamicConsumerOrdererStub(
+      orderConsumersStub = (_, _) => Seq(consumer)
+    )
+    val processor =
+      getDynamicPowerProcessor(orderer, Set(consumer), processorConfig)
+    val state = powerState(
+      powerDiscarded = 0f,
+      powerFromNetwork = -40f,
+      availableGridPower = 3000f
+    )
+      .modify(_.powerManagement.production.powerProduced)
+      .setTo(Some(25f))
+      .modify(_.powerManagement.production.powerProducedLastUpdate)
+      .setTo(Some(now))
+
+    processor
+      .process(state, Event.Victron.DynamicPowerCycleDue, now)
+      .map(_ => assertEquals(powerOffered.head, Power(25f, 3000f)))
+  }
+
+  test(
+    "DynamicPowerProcessor ignores grid export when solar production is stale"
+  ) {
+    val powerOffered = ListBuffer.empty[Power]
+    val consumer = DynamicPowerConsumerStub(
+      usePowerStub = (state, power, _) => {
+        powerOffered += power
+        DynamicPowerResult(state, Set.empty, Power.zero)
+      }
+    )
+    val orderer = DynamicConsumerOrdererStub(
+      orderConsumersStub = (_, _) => Seq(consumer)
+    )
+    val processor =
+      getDynamicPowerProcessor(orderer, Set(consumer), processorConfig)
+    val state = powerState(
+      powerDiscarded = 0f,
+      powerFromNetwork = -40f,
+      availableGridPower = 3000f
+    )
+      .modify(_.powerManagement.production.powerProduced)
+      .setTo(Some(1000f))
+      .modify(_.powerManagement.production.powerProducedLastUpdate)
+      .setTo(Some(now.minusSeconds(6.minutes.toSeconds)))
+
+    processor
+      .process(state, Event.Victron.DynamicPowerCycleDue, now)
+      .map(_ => assertEquals(powerOffered.head, Power.ofGrid(3000f)))
+  }
+
+  test(
+    "DynamicPowerProcessor reclassifies retained FV usage when solar production is zero"
+  ) {
+    val powerOffered = ListBuffer.empty[Power]
+    val consumer = DynamicPowerConsumerStub(
+      currentlyUsedDynamicPowerStub = (_, _) => Power(40f, 2160f),
+      usePowerStub = (state, power, _) => {
+        powerOffered += power
+        DynamicPowerResult(state, Set.empty, Power.zero)
+      }
+    )
+    val orderer = DynamicConsumerOrdererStub(
+      orderConsumersStub = (_, _) => Seq(consumer)
+    )
+    val processor =
+      getDynamicPowerProcessor(orderer, Set(consumer), processorConfig)
+    val state = powerState(
+      powerDiscarded = 0f,
+      powerFromNetwork = 1700f,
+      availableGridPower = 3000f
+    )
+      .modify(_.powerManagement.production.powerProduced)
+      .setTo(Some(0f))
+      .modify(_.powerManagement.production.powerProducedLastUpdate)
+      .setTo(Some(now))
+
+    processor
+      .process(state, Event.Victron.DynamicPowerCycleDue, now)
+      .map(_ => assertEquals(powerOffered.head, Power.ofGrid(3000f)))
   }
 
   test(
