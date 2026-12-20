@@ -141,8 +141,8 @@ object PowerAvailableProcessor {
     ): Boolean = {
       val cutoff =
         timestamp.minusMillis(config.acOutFrequencyMaxAge.toMillis)
-      state.powerManagement.acOutFrequencyLastUpdate.exists(
-        _.compareTo(cutoff) >= 0
+      state.powerManagement.acOutFrequencyLastUpdate.exists(lastUpdate =>
+        !lastUpdate.isBefore(cutoff) && !lastUpdate.isAfter(timestamp)
       )
     }
 
