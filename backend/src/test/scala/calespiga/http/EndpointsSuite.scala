@@ -1,5 +1,6 @@
 package calespiga.http
 
+import calespiga.HealthStatusManager
 import calespiga.model.State
 import calespiga.shared.ServerMessage
 import calespiga.shared.SystemStatus
@@ -8,6 +9,7 @@ import cats.effect.std.Queue
 import cats.effect.testkit.TestControl
 import fs2.concurrent.SignallingRef
 import munit.CatsEffectSuite
+import org.http4s.netty.server.NettyServerBuilder
 import scala.concurrent.duration.*
 
 final class EndpointsSuite extends CatsEffectSuite {
@@ -150,5 +152,61 @@ final class EndpointsSuite extends CatsEffectSuite {
       }
 
     TestControl.executeEmbed(program)
+  }
+
+  test("accepts WebSocket upgrade requests through the Netty server") {
+    val program =
+      SignallingRef[IO].of[Option[State]](Some(State())).flatMap { ref =>
+        HealthStatusManager().use { healthStatusManager =>
+          NettyServerBuilder[IO]
+            .withHttpWebSocketApp(
+              Endpoints.webSocketApp(ref, healthStatusManager, 0.seconds)
+            )
+            .bindAny("127.0.0.1")
+            .resource
+            .use { server =>
+              IO.blocking {
+                val socket = new java.net.Socket()
+                try {
+                  socket.setSoTimeout(2000)
+                  socket.connect(
+                    new java.net.InetSocketAddress(
+                      "127.0.0.1",
+                      server.address.getPort
+                    ),
+                    2000
+                  )
+
+                  val request = Seq(
+                    "GET /ws HTTP/1.1",
+                    s"Host: 127.0.0.1:${server.address.getPort}",
+                    "Connection: Upgrade",
+                    "Upgrade: websocket",
+                    "Sec-WebSocket-Version: 13",
+                    "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ=="
+                  ).mkString("\r\n") + "\r\n\r\n"
+                  socket.getOutputStream.write(
+                    request.getBytes(java.nio.charset.StandardCharsets.US_ASCII)
+                  )
+                  socket.getOutputStream.flush()
+
+                  val reader = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(
+                      socket.getInputStream,
+                      java.nio.charset.StandardCharsets.US_ASCII
+                    )
+                  )
+                  reader.readLine()
+                } finally {
+                  socket.close()
+                }
+              }
+            }
+        }
+      }
+
+    program.map(statusLine =>
+      assertEquals(statusLine, "HTTP/1.1 101 Switching Protocols")
+    )
   }
 }

@@ -17,6 +17,8 @@ import org.http4s.dsl.io._
 import org.http4s.netty.server.NettyServerBuilder
 import org.http4s.server.websocket.WebSocketBuilder2
 import org.http4s.websocket.WebSocketFrame
+import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.slf4j.Slf4jLogger
 import scala.concurrent.duration.FiniteDuration
 import sttp.capabilities.fs2.Fs2Streams
 import sttp.model.StatusCode
@@ -26,6 +28,8 @@ import sttp.tapir.json.circe._
 import sttp.tapir.server.http4s.Http4sServerInterpreter
 
 object Endpoints {
+
+  private given logger: Logger[IO] = Slf4jLogger.getLogger[IO]
 
   val stateEndpoint: PublicEndpoint[Unit, String, State, Fs2Streams[IO]] =
     endpoint.get
@@ -42,7 +46,8 @@ object Endpoints {
   private def routes(
       ref: SignallingRef[IO, Option[State]],
       healthStatusManager: HealthStatusManager,
-      websocketDebouncePeriod: FiniteDuration
+      websocketDebouncePeriod: FiniteDuration,
+      webSocketBuilder: WebSocketBuilder2[IO]
   ): HttpRoutes[IO] = {
 
     val stateEndpointLogic = stateEndpoint.serverLogic { _ =>
@@ -90,11 +95,26 @@ object Endpoints {
           )
         case _ => IO.unit
       }
-      WebSocketBuilder2[IO].flatMap(_.build(send, receive))
+      webSocketBuilder.build(send, receive) <* logger.info(
+        "New websocket connection opened"
+      )
     }
 
     webSocketRoutes <+> httpRoutes
   }
+
+  private[http] def webSocketApp(
+      ref: SignallingRef[IO, Option[State]],
+      healthStatusManager: HealthStatusManager,
+      websocketDebouncePeriod: FiniteDuration
+  ): WebSocketBuilder2[IO] => HttpApp[IO] =
+    webSocketBuilder =>
+      routes(
+        ref,
+        healthStatusManager,
+        websocketDebouncePeriod,
+        webSocketBuilder
+      ).orNotFound
 
   private[http] def serverMessages(
       ref: SignallingRef[IO, Option[State]],
@@ -132,12 +152,12 @@ object Endpoints {
       httpServerConfig: HttpServerConfig
   ): Resource[IO, Unit] =
     NettyServerBuilder[IO]
-      .withHttpApp(
-        routes(
+      .withHttpWebSocketApp(
+        webSocketApp(
           ref,
           healthStatusManager,
           httpServerConfig.websocketDebouncePeriod
-        ).orNotFound
+        )
       )
       .bindHttp(httpServerConfig.port, httpServerConfig.host)
       .resource
