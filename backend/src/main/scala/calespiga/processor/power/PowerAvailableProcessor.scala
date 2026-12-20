@@ -101,7 +101,8 @@ object PowerAvailableProcessor {
         state: State,
         powerProduced: Float,
         frequency: Float,
-        timestamp: Instant
+        timestamp: Instant,
+        powerProducedLastUpdate: Option[Instant]
     ): (State, Set[Action]) = {
       val (powerAvailable, powerDiscarded) =
         calculatePower(powerProduced, frequency)
@@ -112,6 +113,8 @@ object PowerAvailableProcessor {
         .setTo(Some(powerAvailable))
         .modify(_.powerManagement.production.powerProduced)
         .setTo(Some(powerProduced))
+        .modify(_.powerManagement.production.powerProducedLastUpdate)
+        .using(current => powerProducedLastUpdate.orElse(current))
         .modify(_.powerManagement.production.powerDiscarded)
         .setTo(Some(powerDiscarded))
         .modify(_.powerManagement.production.lastUpdate)
@@ -138,8 +141,8 @@ object PowerAvailableProcessor {
     ): Boolean = {
       val cutoff =
         timestamp.minusMillis(config.acOutFrequencyMaxAge.toMillis)
-      state.powerManagement.acOutFrequencyLastUpdate.exists(
-        _.compareTo(cutoff) >= 0
+      state.powerManagement.acOutFrequencyLastUpdate.exists(lastUpdate =>
+        !lastUpdate.isBefore(cutoff) && !lastUpdate.isAfter(timestamp)
       )
     }
 
@@ -155,6 +158,8 @@ object PowerAvailableProcessor {
             .modify(_.powerManagement.production.powerAvailable)
             .setTo(None)
             .modify(_.powerManagement.production.powerProduced)
+            .setTo(None)
+            .modify(_.powerManagement.production.powerProducedLastUpdate)
             .setTo(None)
             .modify(_.powerManagement.production.powerDiscarded)
             .setTo(None)
@@ -187,7 +192,13 @@ object PowerAvailableProcessor {
         state.powerManagement.acOutFrequency match
           case Some(frequency)
               if frequency.isFinite && frequencyIsFresh(state, timestamp) =>
-            updateProduction(state, powerProduced, frequency, timestamp)
+            updateProduction(
+              state,
+              powerProduced,
+              frequency,
+              timestamp,
+              Some(timestamp)
+            )
           case _ =>
             (state, Set.empty)
       case Event.Victron.ACOutFrequencyReported(frequency)
@@ -204,7 +215,8 @@ object PowerAvailableProcessor {
               stateWithFrequency,
               powerProduced,
               frequency,
-              timestamp
+              timestamp,
+              None
             )
           case _ =>
             (stateWithFrequency, Set.empty)

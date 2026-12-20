@@ -32,7 +32,8 @@ object DynamicPowerProcessor {
         state: State,
         timestamp: Instant,
         unusedFvPower: Power,
-        unusedGridPower: Power
+        unusedGridPower: Power,
+        solarFvCapacity: Float
     ): IO[(State, Set[Action], Power)] =
       val orderedConsumers = consumerOrderer.orderConsumers(state, consumers)
 
@@ -40,14 +41,26 @@ object DynamicPowerProcessor {
         _ <- logger.info(
           s"Processing dynamic power for consumers in this order: ${orderedConsumers.map(_.uniqueCode).mkString(", ")}"
         )
-        dynamicUsedPower <- orderedConsumers
+        reportedDynamicUsedPower <- orderedConsumers
           .traverse(_.currentlyUsedDynamicPower(state, timestamp))
           .map(_.fold(Power.zero)(_ + _))
+        supportedFvUsage = math.min(
+          reportedDynamicUsedPower.fv.max(0f),
+          solarFvCapacity
+        )
+        unsupportedFvUsage =
+          (reportedDynamicUsedPower.fv - supportedFvUsage).max(0f)
+        dynamicUsedPower = Power(
+          supportedFvUsage,
+          reportedDynamicUsedPower.grid + unsupportedFvUsage
+        )
 
         // The power meter already includes existing dynamic loads. Add their
-        // reported usage back so those loads can be kept or reassigned. The
-        // grid setpoint also represents allocated dynamic power before device
-        // telemetry reports it, so use whichever amount is greater.
+        // reported usage back so those loads can be kept or reassigned. FV
+        // usage is only retained up to fresh measured production and
+        // discarded capacity derived from fresh solar and frequency readings.
+        // The grid setpoint also represents allocated dynamic power before
+        // device telemetry reports it, so use whichever amount is greater.
         gridSetpointPower = state.powerManagement.gridSetpoint
           .filter(_.isFinite)
           .map(_.max(0f))
@@ -158,22 +171,60 @@ object DynamicPowerProcessor {
         state.powerManagement.acOutFrequencyLastUpdate.exists { lastUpdate =>
           val cutoff =
             timestamp.minusMillis(acOutFrequencyMaxAge.toMillis)
-          lastUpdate.compareTo(cutoff) >= 0
+          !lastUpdate.isBefore(cutoff) && !lastUpdate.isAfter(timestamp)
         }
+
+    private def solarProductionReadingIsFresh(
+        state: State,
+        timestamp: Instant
+    ): Boolean =
+      val cutoff = timestamp.minusMillis(acOutFrequencyMaxAge.toMillis)
+      state.powerManagement.production.powerProduced.exists { powerProduced =>
+        powerProduced.isFinite && powerProduced >= 0f &&
+        state.powerManagement.production.powerProducedLastUpdate.exists {
+          lastUpdate =>
+            !lastUpdate.isBefore(cutoff) && !lastUpdate.isAfter(timestamp)
+        }
+      }
+
+    private def currentSolarProduction(
+        state: State,
+        timestamp: Instant
+    ): Float =
+      val production = state.powerManagement.production
+      if (solarProductionReadingIsFresh(state, timestamp))
+        production.powerProduced
+          .filter(_.isFinite)
+          .getOrElse(0f)
+          .max(0f)
+      else 0f
+
+    private def currentDiscardedSolarPower(
+        state: State,
+        timestamp: Instant
+    ): Float =
+      if (
+        solarProductionReadingIsFresh(state, timestamp) &&
+        acOutFrequencyIsFresh(state, timestamp)
+      )
+        state.powerManagement.production.powerDiscarded
+          .filter(_.isFinite)
+          .getOrElse(0f)
+          .max(0f)
+      else 0f
 
     private def runDynamicPower(
         state: State,
         timestamp: Instant
     ): IO[(State, Set[Action])] = {
-      val discardedFvPower = state.powerManagement.production.powerDiscarded
-        .filter(_.isFinite)
-        .getOrElse(0f)
-        .max(0f)
+      val discardedFvPower = currentDiscardedSolarPower(state, timestamp)
       val powerFromNetwork = state.powerManagement.powerFromNetwork
         .filter(_.isFinite)
         .getOrElse(0f)
+      val solarProduction = currentSolarProduction(state, timestamp)
+      val exportedGridPower = math.max(0f, -powerFromNetwork)
       val unusedFvPower = Power.ofFv(
-        discardedFvPower + math.max(0f, -powerFromNetwork)
+        discardedFvPower + math.min(solarProduction, exportedGridPower)
       )
       val unusedGridWatts = state.grid.availablePower
         .filter(_.isFinite)
@@ -192,7 +243,8 @@ object DynamicPowerProcessor {
             state,
             timestamp,
             unusedFvPower,
-            unusedGridPower
+            unusedGridPower,
+            discardedFvPower + solarProduction
           )
         stateWithLastCycle = stateAfter
           .modify(_.powerManagement.dynamic.lastCycleAt)

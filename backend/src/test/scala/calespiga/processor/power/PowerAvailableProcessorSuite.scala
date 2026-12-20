@@ -50,6 +50,10 @@ class PowerAvailableProcessorSuite extends FunSuite {
       Some(powerProduced)
     )
     assertEquals(
+      newState.powerManagement.production.powerProducedLastUpdate,
+      Some(now)
+    )
+    assertEquals(
       newState.powerManagement.production.powerDiscarded,
       Some(0f)
     )
@@ -161,6 +165,8 @@ class PowerAvailableProcessorSuite extends FunSuite {
     val state = State()
       .modify(_.powerManagement.production.powerProduced)
       .setTo(Some(1000f))
+      .modify(_.powerManagement.production.powerProducedLastUpdate)
+      .setTo(Some(now.minusSeconds(30)))
     val (newState, actions) = processor.process(
       state,
       Event.Victron.ACOutFrequencyReported(51.5f),
@@ -170,6 +176,10 @@ class PowerAvailableProcessorSuite extends FunSuite {
     assertEquals(
       newState.powerManagement.production.powerAvailable,
       Some(2000f)
+    )
+    assertEquals(
+      newState.powerManagement.production.powerProducedLastUpdate,
+      Some(now.minusSeconds(30))
     )
     assertEquals(
       newState.powerManagement.production.powerDiscarded,
@@ -246,6 +256,10 @@ class PowerAvailableProcessorSuite extends FunSuite {
       newState.powerManagement.production.lastProducedPower,
       Some(previousTimestamp),
       "lastProducedPower should not be updated when power is 0"
+    )
+    assertEquals(
+      newState.powerManagement.production.powerProducedLastUpdate,
+      Some(now)
     )
   }
 
@@ -357,6 +371,8 @@ class PowerAvailableProcessorSuite extends FunSuite {
       .setTo(Some(100.0f))
       .modify(_.powerManagement.production.powerProduced)
       .setTo(Some(75.0f))
+      .modify(_.powerManagement.production.powerProducedLastUpdate)
+      .setTo(Some(now.minusSeconds(30)))
       .modify(_.powerManagement.production.powerDiscarded)
       .setTo(Some(25.0f))
 
@@ -373,6 +389,11 @@ class PowerAvailableProcessorSuite extends FunSuite {
       newState.powerManagement.production.powerProduced,
       None,
       "powerProduced should be reset to None"
+    )
+    assertEquals(
+      newState.powerManagement.production.powerProducedLastUpdate,
+      None,
+      "powerProducedLastUpdate should be reset to None"
     )
     assertEquals(
       newState.powerManagement.production.powerDiscarded,

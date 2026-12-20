@@ -325,6 +325,7 @@ object State {
   case class PowerProduction(
       powerAvailable: Option[Float] = None,
       powerProduced: Option[Float] = None,
+      powerProducedLastUpdate: Option[java.time.Instant] = None,
       powerDiscarded: Option[Float] = None,
       lastUpdate: Option[java.time.Instant] = None,
       lastProducedPower: Option[java.time.Instant] = None
