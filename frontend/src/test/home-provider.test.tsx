@@ -17,7 +17,7 @@ function Reading() {
     <>
       <output aria-label="Grid power">{gridPower}</output>
       <output aria-label="Solar power">{solarPower}</output>
-      <output aria-label="Solar watts">{systemStatus?.solarWatts ?? "pending"}</output>
+      <output aria-label="Solar watts">{systemStatus?.energy.solarWatts ?? "pending"}</output>
     </>
   );
 }
@@ -53,11 +53,22 @@ describe("browser shared home provider", () => {
     act(() =>
       onMessage?.({
         type: "snapshot",
-        data: { message: "Ready", solarWatts: 1800 },
+        data: {
+          energy: {
+            solarWatts: 1800,
+            solarDiscardedWatts: 60,
+            gridWatts: -250,
+            homeConsumptionWatts: 2200,
+            batteryWatts: -300,
+            batterySoc: 71,
+          },
+          temperatures: { batteryCelsius: 25 },
+        },
       }),
     );
     expect(screen.getByLabelText("Solar watts")).toHaveTextContent("1800");
     expect(screen.getByLabelText("Solar power")).toHaveTextContent("1800");
+    expect(screen.getByLabelText("Grid power")).toHaveTextContent("-250");
     expect(screen.getByLabelText("Solar power").textContent).not.toBe(mockSolarPower);
     expect(mocks.connect).toHaveBeenCalledTimes(1);
     act(() => onPatch?.({ energy: { grid: { power: 900 } } }));

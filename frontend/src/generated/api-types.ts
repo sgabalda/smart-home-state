@@ -24,11 +24,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
-    /** SystemStatus */
-    SystemStatus: {
-      message: string;
+    /** Energy */
+    Energy: {
       /** Format: double */
       solarWatts: number;
+      /** Format: double */
+      solarDiscardedWatts: number;
+      /** Format: double */
+      gridWatts: number;
+      /** Format: double */
+      homeConsumptionWatts: number;
+      /** Format: double */
+      batteryWatts: number;
+      /** Format: double */
+      batterySoc: number;
+    };
+    /** SystemStatus */
+    SystemStatus: {
+      energy: components["schemas"]["Energy"];
+      temperatures: components["schemas"]["Temperatures"];
+    };
+    /** Temperatures */
+    Temperatures: {
+      /** Format: double */
+      batteryCelsius: number;
     };
   };
   responses: never;

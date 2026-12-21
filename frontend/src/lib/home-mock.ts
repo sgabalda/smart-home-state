@@ -7,14 +7,14 @@ const jit = (tick: number, value: number, seed: number, pct = 0.06) =>
 export function createMockHomeSnapshot(tick = 0): HomeData {
   const solar = jit(tick, 3050, 1);
   const grid = jit(tick, -420, 3, 0.2); // + import, - export
-  const battery = jit(tick, -650, 4, 0.1); // + discharging, - charging
-  const home = solar + grid + battery;
+  const battery = jit(tick, 650, 4, 0.1); // + charging, - discharging
+  const home = solar + grid - battery;
   const car = jit(tick, 3680, 5, 0.02);
   const heater = jit(tick, 1500, 6, 0.03);
 
   return {
     energy: {
-      solar: { power: solar, today: 10.3, status: undefined },
+      solar: { power: solar, discarded: 120, today: 10.3, status: undefined },
       grid: { power: grid, imported: 3.4, exported: 5.8, status: "warning" },
       battery: {
         power: battery,

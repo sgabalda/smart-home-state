@@ -50,7 +50,7 @@ const homeDataPatchSchema = z
   .object({
     energy: z
       .object({
-        solar: powerReadingSchema.partial().optional(),
+        solar: powerReadingSchema.extend({ discarded: powerSchema }).partial().optional(),
         grid: liveReadingSchema
           .extend({ imported: energySchema, exported: energySchema })
           .partial()
@@ -81,7 +81,19 @@ const homeDataPatchSchema = z
   .strict();
 
 const systemStatusSchema: z.ZodType<SystemStatus> = z
-  .object({ message: z.string(), solarWatts: z.number().finite() })
+  .object({
+    energy: z
+      .object({
+        solarWatts: z.number().finite(),
+        solarDiscardedWatts: z.number().finite(),
+        gridWatts: z.number().finite(),
+        homeConsumptionWatts: z.number().finite(),
+        batteryWatts: z.number().finite(),
+        batterySoc: z.number().finite(),
+      })
+      .strict(),
+    temperatures: z.object({ batteryCelsius: z.number().finite() }).strict(),
+  })
   .strict();
 const serverMessageSchema: z.ZodType<ServerMessage> = z.discriminatedUnion("type", [
   z.object({ type: z.literal("snapshot"), data: systemStatusSchema }).strict(),

@@ -9,10 +9,11 @@ export type LiveReading = {
 };
 
 export type PowerReading = LiveReading & { today: number };
+export type EnergyTone = "solar" | "grid" | "battery" | "home" | "info" | "warning" | "destructive";
 
 export type HomeData = {
   energy: {
-    solar: PowerReading;
+    solar: PowerReading & { discarded: number };
     grid: LiveReading & { imported: number; exported: number };
     battery: LiveReading & {
       soc: number;
