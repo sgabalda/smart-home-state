@@ -28,7 +28,7 @@ object Dependencies {
 
     val sttp = "4.1.6"
 
-    val tapir = "1.14.3"
+    val tapir = "1.14.5"
 
     val apispec = "0.12.1"
   }
