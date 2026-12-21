@@ -87,8 +87,12 @@ const systemStatusSchema: z.ZodType<SystemStatus> = z
         solarWatts: z.number().finite(),
         solarDiscardedWatts: z.number().finite(),
         gridWatts: z.number().finite(),
+        homeConsumptionWatts: z.number().finite(),
+        batteryWatts: z.number().finite(),
+        batterySoc: z.number().finite(),
       })
       .strict(),
+    temperatures: z.object({ batteryCelsius: z.number().finite() }).strict(),
   })
   .strict();
 const serverMessageSchema: z.ZodType<ServerMessage> = z.discriminatedUnion("type", [

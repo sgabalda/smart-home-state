@@ -138,14 +138,23 @@ object Endpoints {
   }
 
   private val defaultSystemStatus =
-    SystemStatus(SystemStatus.Energy(0.0, 0.0, 0.0))
+    SystemStatus(
+      SystemStatus.Energy(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+      SystemStatus.Temperatures(0.0)
+    )
 
   private def systemStatus(state: State): SystemStatus =
     SystemStatus(
       SystemStatus.Energy(
         state.powerManagement.production.powerProduced.fold(0.0)(_.toDouble),
         state.powerManagement.production.powerDiscarded.fold(0.0)(_.toDouble),
-        state.powerManagement.powerFromNetwork.fold(0.0)(_.toDouble)
+        state.powerManagement.powerFromNetwork.fold(0.0)(_.toDouble),
+        state.powerManagement.homeConsumption.fold(0.0)(_.toDouble),
+        state.battery.power.fold(0.0)(_.toDouble),
+        state.battery.soc.fold(0.0)(_.toDouble)
+      ),
+      SystemStatus.Temperatures(
+        state.battery.temperature.fold(0.0)(_.toDouble)
       )
     )
 

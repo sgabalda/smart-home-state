@@ -32,10 +32,22 @@ export interface components {
       solarDiscardedWatts: number;
       /** Format: double */
       gridWatts: number;
+      /** Format: double */
+      homeConsumptionWatts: number;
+      /** Format: double */
+      batteryWatts: number;
+      /** Format: double */
+      batterySoc: number;
     };
     /** SystemStatus */
     SystemStatus: {
       energy: components["schemas"]["Energy"];
+      temperatures: components["schemas"]["Temperatures"];
+    };
+    /** Temperatures */
+    Temperatures: {
+      /** Format: double */
+      batteryCelsius: number;
     };
   };
   responses: never;

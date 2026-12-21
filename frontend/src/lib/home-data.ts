@@ -1,7 +1,8 @@
 import { useHomeData } from "./home-store";
-import type { HomeData } from "./home-types";
+import type { EnergyTone, HomeData, Status } from "./home-types";
 
 export type { LoadState, Status } from "./home-types";
+export type { EnergyTone } from "./home-types";
 export type Period = "24h" | "7d" | "30d";
 export type SettingField = {
   key: string;
@@ -19,6 +20,33 @@ export function useLiveHome(): HomeData {
 
 export const fmtW = (w: number) =>
   Math.abs(w) >= 1000 ? `${(w / 1000).toFixed(2)} kW` : `${Math.round(w)} W`;
+
+export const energyToneText: Record<EnergyTone, string> = {
+  solar: "text-solar",
+  grid: "text-grid",
+  battery: "text-battery",
+  home: "text-primary",
+  info: "text-info",
+  warning: "text-warning",
+  destructive: "text-destructive",
+};
+
+export function batteryTone(
+  power: number,
+  soc: number,
+): "home" | "info" | "warning" | "destructive" {
+  if (power > 0) return "home";
+  if (soc > 55) return "info";
+  if (soc >= 40) return "warning";
+  return "destructive";
+}
+
+export function batteryTemperatureStatus(temperature: number): Status | undefined {
+  if (temperature >= 15 && temperature <= 35) return undefined;
+  if ((temperature >= 5 && temperature < 15) || (temperature > 35 && temperature <= 45))
+    return "warning";
+  return "error";
+}
 
 /** Deterministic history series for charts. */
 export function series(

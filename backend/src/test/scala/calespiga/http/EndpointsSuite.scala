@@ -23,7 +23,13 @@ final class EndpointsSuite extends CatsEffectSuite {
           powerProduced = Some(2100.0f),
           powerDiscarded = Some(275.0f)
         ),
-        powerFromNetwork = Some(-350.0f)
+        powerFromNetwork = Some(-350.0f),
+        homeConsumption = Some(1560.0f)
+      ),
+      battery = State.Battery(
+        power = Some(-180.0f),
+        soc = Some(68.0f),
+        temperature = Some(27.5f)
       )
     )
 
@@ -44,10 +50,17 @@ final class EndpointsSuite extends CatsEffectSuite {
             indexedMessages.map(_._2),
             List(
               ServerMessage.Snapshot(
-                SystemStatus(SystemStatus.Energy(0.0, 0.0, 0.0))
+                SystemStatus(
+                  SystemStatus.Energy(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                  SystemStatus.Temperatures(0.0)
+                )
               ),
               ServerMessage.Update(
-                SystemStatus(SystemStatus.Energy(2100.0, 275.0, -350.0))
+                SystemStatus(
+                  SystemStatus.Energy(2100.0, 275.0, -350.0, 1560.0, -180.0,
+                    68.0),
+                  SystemStatus.Temperatures(27.5)
+                )
               )
             )
           )
@@ -89,14 +102,20 @@ final class EndpointsSuite extends CatsEffectSuite {
                 assertEquals(
                   snapshot,
                   ServerMessage.Snapshot(
-                    SystemStatus(SystemStatus.Energy(0.0, 0.0, 0.0))
+                    SystemStatus(
+                      SystemStatus.Energy(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                      SystemStatus.Temperatures(0.0)
+                    )
                   )
                 )
                 assertEquals(unchanged, None)
                 assertEquals(
                   update,
                   ServerMessage.Update(
-                    SystemStatus(SystemStatus.Energy(2100.0, 0.0, 0.0))
+                    SystemStatus(
+                      SystemStatus.Energy(2100.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                      SystemStatus.Temperatures(0.0)
+                    )
                   )
                 )
               }
@@ -145,14 +164,20 @@ final class EndpointsSuite extends CatsEffectSuite {
                 assertEquals(
                   snapshot,
                   ServerMessage.Snapshot(
-                    SystemStatus(SystemStatus.Energy(0.0, 0.0, 0.0))
+                    SystemStatus(
+                      SystemStatus.Energy(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                      SystemStatus.Temperatures(0.0)
+                    )
                   )
                 )
                 assertEquals(beforeDebounce, None)
                 assertEquals(
                   update,
                   ServerMessage.Update(
-                    SystemStatus(SystemStatus.Energy(2200.0, 0.0, 0.0))
+                    SystemStatus(
+                      SystemStatus.Energy(2200.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                      SystemStatus.Temperatures(0.0)
+                    )
                   )
                 )
                 assertEquals(extraUpdate, None)

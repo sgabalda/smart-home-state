@@ -53,8 +53,9 @@ requests, such as historical data.
 
 The generated message types are declared from the shared backend contract. Runtime
 validation happens in `src/lib/home-transport.ts`. The received
-`SystemStatus.energy` readings drive solar production, discarded solar power, and
-grid power on both overview and energy pages. Other domain readings remain
+`SystemStatus.energy` and `SystemStatus.temperatures` readings drive solar
+production, discarded solar power, grid power, home consumption, and battery
+readings on both overview and energy pages. Other domain readings remain
 deterministic mocks until those domains are migrated. With no WebSocket URL
 configured, the existing mock socket continues to provide sample updates.
 The current socket contract is server-to-client only; define typed client message

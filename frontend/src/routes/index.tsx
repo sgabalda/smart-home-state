@@ -14,7 +14,13 @@ import { EnergyFlow } from "@/components/home/EnergyFlow";
 import { PageHeader } from "@/components/home/PageHeader";
 import { TankGauge } from "@/components/home/TankGauge";
 import { Tile } from "@/components/home/Tile";
-import { fmtW, useLiveHome } from "@/lib/home-data";
+import {
+  batteryTemperatureStatus,
+  batteryTone,
+  energyToneText,
+  fmtW,
+  useLiveHome,
+} from "@/lib/home-data";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -70,6 +76,7 @@ function Overview() {
   const d = useLiveHome();
   const e = d.energy;
   const solar = e.solar.power;
+  const batteryColor = batteryTone(e.battery.power, e.battery.soc);
   const cap = d.water.reservoirs.reduce((s, r) => s + r.capacity, 0);
   const stored = d.water.reservoirs.reduce((s, r) => s + (r.capacity * r.pct) / 100, 0);
   const waterPct = Math.round((stored / cap) * 100);
@@ -106,7 +113,7 @@ function Overview() {
                   flow: e.grid.power,
                   value: fmtW(e.grid.power),
                   flowLabel: (
-                    <span className={e.grid.power < 0 ? "text-primary" : "text-warning"}>
+                    <span className={e.grid.power < 0 ? "text-primary" : "text-grid"}>
                       {e.grid.power < 0
                         ? "Exporting"
                         : e.grid.power > 0
@@ -114,19 +121,27 @@ function Overview() {
                           : "No grid flow"}
                     </span>
                   ),
-                  status: e.grid.status,
+                  flowTone: e.grid.power < 0 ? "home" : "grid",
                 },
                 {
                   id: "battery",
                   label: "Battery",
                   icon: BatteryCharging,
-                  tone: "battery",
+                  tone: batteryColor,
                   col: 3,
                   row: 2,
-                  flow: e.battery.power,
+                  flow: -e.battery.power,
                   value: fmtW(e.battery.power),
-                  details: <span className="text-battery">{e.battery.soc}% SoC</span>,
-                  status: e.battery.status,
+                  valueTone: batteryColor,
+                  details: (
+                    <>
+                      <div className={energyToneText[batteryColor]}>
+                        {e.battery.soc}% SoC · {e.battery.power > 0 ? "Charging" : "Discharging"}
+                      </div>
+                      <div>{e.battery.temp.toFixed(1)}°C</div>
+                    </>
+                  ),
+                  status: batteryTemperatureStatus(e.battery.temp),
                 },
               ]}
               home={{

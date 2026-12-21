@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, type LucideIcon } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
-import { fmtW, type Status } from "@/lib/home-data";
+import { fmtW, type EnergyTone, type Status } from "@/lib/home-data";
 import { cn } from "@/lib/utils";
 import { Tile } from "./Tile";
 
@@ -8,13 +8,16 @@ export type FlowNode = {
   id: string;
   label: string;
   icon: LucideIcon;
-  tone: "solar" | "grid" | "battery" | "home";
+  tone: EnergyTone;
+  flowTone?: EnergyTone;
   col: 1 | 2 | 3;
   row: 1 | 2;
   /** Power flowing toward the home (W); negative flows away. */
   flow: number;
   value: ReactNode;
+  valueTone?: EnergyTone;
   flowLabel?: ReactNode;
+  showFlowCaption?: boolean;
   details?: ReactNode;
   status?: Status | undefined;
 };
@@ -24,12 +27,18 @@ const toneText = {
   grid: "text-grid",
   battery: "text-battery",
   home: "text-primary",
+  info: "text-info",
+  warning: "text-warning",
+  destructive: "text-destructive",
 };
 const toneStroke = {
   solar: "stroke-solar",
   grid: "stroke-grid",
   battery: "stroke-battery",
   home: "stroke-primary",
+  info: "stroke-info",
+  warning: "stroke-warning",
+  destructive: "stroke-destructive",
 };
 const pct = { 1: "16.6%", 2: "50%", 3: "83.3%" } as const;
 const rowPct = { 1: "25%", 2: "75%" } as const;
@@ -59,6 +68,7 @@ export function EnergyFlow({
         {nodes.map((n, i) => {
           const active = Math.abs(n.flow) > 10;
           const lane = 6 + i * 8;
+          const flowTone = n.flowTone ?? n.tone;
           return (
             <path
               key={n.id}
@@ -69,7 +79,7 @@ export function EnergyFlow({
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
               className={cn(
-                active ? toneStroke[n.tone] : "stroke-border",
+                active ? toneStroke[flowTone] : "stroke-border",
                 active && "flow-line",
                 n.flow < 0 && "flow-reverse",
               )}
@@ -83,6 +93,7 @@ export function EnergyFlow({
       >
         {nodes.map((n) => {
           const active = Math.abs(n.flow) > 10;
+          const flowTone = n.flowTone ?? n.tone;
           return (
             <line
               key={n.id}
@@ -93,7 +104,7 @@ export function EnergyFlow({
               strokeWidth={2.5}
               strokeLinecap="round"
               className={cn(
-                active ? toneStroke[n.tone] : "stroke-border",
+                active ? toneStroke[flowTone] : "stroke-border",
                 active && "flow-line",
                 n.flow < 0 && "flow-reverse",
               )}
@@ -107,12 +118,13 @@ export function EnergyFlow({
           <div
             key={n.id}
             style={{ "--flow-column": n.col, "--flow-row": n.row } as CSSProperties}
-            className="relative min-w-0 sm:[grid-column:var(--flow-column)] sm:[grid-row:var(--flow-row)]"
+            className="relative min-w-0 self-center justify-self-start sm:justify-self-center sm:[grid-column:var(--flow-column)] sm:[grid-row:var(--flow-row)]"
           >
             <Tile
               label={n.label}
               status={n.status}
               selected={selected === n.id}
+              className="h-auto w-fit"
               {...(onSelect ? { onSelect: () => onSelect(n.id) } : {})}
               {...(onSettings ? { onSettings: () => onSettings(n.id) } : {})}
             >
@@ -123,7 +135,7 @@ export function EnergyFlow({
                 </span>
               </div>
               <div className="mt-2 font-mono text-xl font-semibold tabular-nums sm:text-2xl">
-                {n.value}
+                <span className={n.valueTone ? toneText[n.valueTone] : undefined}>{n.value}</span>
               </div>
               {n.flowLabel && <div className="mt-1 text-xs font-semibold">{n.flowLabel}</div>}
               {n.details && (
@@ -131,11 +143,13 @@ export function EnergyFlow({
                   {n.details}
                 </div>
               )}
-              {n.id !== home.id && !n.flowLabel && (
+              {n.id !== home.id && n.showFlowCaption !== false && !n.flowLabel && (
                 <div
                   className={cn(
                     "mt-3 flex min-w-0 items-center gap-1.5 pr-3 text-xs sm:hidden",
-                    Math.abs(n.flow) > 10 ? toneText[n.tone] : "text-muted-foreground",
+                    Math.abs(n.flow) > 10
+                      ? toneText[n.flowTone ?? n.tone]
+                      : "text-muted-foreground",
                   )}
                 >
                   {Math.abs(n.flow) > 10 ? (

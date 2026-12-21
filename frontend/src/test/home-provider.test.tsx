@@ -54,7 +54,15 @@ describe("browser shared home provider", () => {
       onMessage?.({
         type: "snapshot",
         data: {
-          energy: { solarWatts: 1800, solarDiscardedWatts: 60, gridWatts: -250 },
+          energy: {
+            solarWatts: 1800,
+            solarDiscardedWatts: 60,
+            gridWatts: -250,
+            homeConsumptionWatts: 2200,
+            batteryWatts: -300,
+            batterySoc: 71,
+          },
+          temperatures: { batteryCelsius: 25 },
         },
       }),
     );
