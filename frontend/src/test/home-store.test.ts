@@ -46,30 +46,49 @@ describe("shared home data", () => {
 
   it("replaces the typed server snapshot on both snapshot and update messages", () => {
     const store = createHomeStore(createMockHomeSnapshot(0));
-    const initialStatus = { message: "Ready", solarWatts: 1500 };
-    const updatedStatus = { message: "Ready", solarWatts: 1750 };
+    const initialStatus = {
+      energy: { solarWatts: 1500, solarDiscardedWatts: 50, gridWatts: -350 },
+    };
+    const updatedStatus = {
+      energy: { solarWatts: 1750, solarDiscardedWatts: 25, gridWatts: 425 },
+    };
 
     store.applyServerMessage(transformServerMessage({ type: "snapshot", data: initialStatus }));
     expect(store.getSnapshot().systemStatus).toEqual(initialStatus);
-    expect(store.getSnapshot().data.energy.solar.power).toBe(initialStatus.solarWatts);
+    expect(store.getSnapshot().data.energy.solar.power).toBe(initialStatus.energy.solarWatts);
+    expect(store.getSnapshot().data.energy.solar.discarded).toBe(
+      initialStatus.energy.solarDiscardedWatts,
+    );
+    expect(store.getSnapshot().data.energy.grid.power).toBe(initialStatus.energy.gridWatts);
 
     store.applyServerMessage(transformServerMessage({ type: "update", data: updatedStatus }));
     expect(store.getSnapshot().systemStatus).toEqual(updatedStatus);
-    expect(store.getSnapshot().data.energy.solar.power).toBe(updatedStatus.solarWatts);
+    expect(store.getSnapshot().data.energy.solar.power).toBe(updatedStatus.energy.solarWatts);
+    expect(store.getSnapshot().data.energy.solar.discarded).toBe(
+      updatedStatus.energy.solarDiscardedWatts,
+    );
+    expect(store.getSnapshot().data.energy.grid.power).toBe(updatedStatus.energy.gridWatts);
   });
 
   it("validates live server messages and mock patches", () => {
     expect(
       transformServerMessage({
         type: "update",
-        data: { message: "Ready", solarWatts: 1500 },
-      }).data.solarWatts,
+        data: {
+          energy: { solarWatts: 1500, solarDiscardedWatts: 50, gridWatts: -350 },
+        },
+      }).data.energy.solarWatts,
     ).toBe(1500);
     expect(transformMockPatch({ energy: { grid: { power: -950 } } }).energy?.grid?.power).toBe(
       -950,
     );
     expect(() =>
-      transformServerMessage({ type: "update", data: { message: "Ready", solarWatts: "bad" } }),
+      transformServerMessage({
+        type: "update",
+        data: {
+          energy: { solarWatts: "bad", solarDiscardedWatts: 50, gridWatts: -350 },
+        },
+      }),
     ).toThrow();
     expect(() =>
       transformMockPatch({ water: { reservoirs: [{ id: "tank", pct: 140 }] } }),

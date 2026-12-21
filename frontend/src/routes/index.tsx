@@ -93,6 +93,7 @@ function Overview() {
                   row: 1,
                   flow: solar,
                   value: fmtW(solar),
+                  details: <>Discarded {fmtW(e.solar.discarded)}</>,
                   status: e.solar.status,
                 },
                 {
@@ -104,7 +105,15 @@ function Overview() {
                   row: 2,
                   flow: e.grid.power,
                   value: fmtW(e.grid.power),
-                  details: e.grid.power < 0 ? "exporting" : "importing",
+                  flowLabel: (
+                    <span className={e.grid.power < 0 ? "text-primary" : "text-warning"}>
+                      {e.grid.power < 0
+                        ? "Exporting"
+                        : e.grid.power > 0
+                          ? "Consuming"
+                          : "No grid flow"}
+                    </span>
+                  ),
                   status: e.grid.status,
                 },
                 {

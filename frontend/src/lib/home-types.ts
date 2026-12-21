@@ -12,7 +12,7 @@ export type PowerReading = LiveReading & { today: number };
 
 export type HomeData = {
   energy: {
-    solar: PowerReading;
+    solar: PowerReading & { discarded: number };
     grid: LiveReading & { imported: number; exported: number };
     battery: LiveReading & {
       soc: number;

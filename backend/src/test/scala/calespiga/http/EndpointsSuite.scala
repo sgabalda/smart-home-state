@@ -19,7 +19,11 @@ final class EndpointsSuite extends CatsEffectSuite {
     val initialState = State()
     val updatedState = State(
       powerManagement = State.PowerManagement(
-        production = State.PowerProduction(powerProduced = Some(2100.0f))
+        production = State.PowerProduction(
+          powerProduced = Some(2100.0f),
+          powerDiscarded = Some(275.0f)
+        ),
+        powerFromNetwork = Some(-350.0f)
       )
     )
 
@@ -39,10 +43,12 @@ final class EndpointsSuite extends CatsEffectSuite {
           assertEquals(
             indexedMessages.map(_._2),
             List(
-              ServerMessage
-                .Snapshot(SystemStatus("Hello from Smart Home State", 0.0)),
-              ServerMessage
-                .Update(SystemStatus("Hello from Smart Home State", 2100.0))
+              ServerMessage.Snapshot(
+                SystemStatus(SystemStatus.Energy(0.0, 0.0, 0.0))
+              ),
+              ServerMessage.Update(
+                SystemStatus(SystemStatus.Energy(2100.0, 275.0, -350.0))
+              )
             )
           )
         }
@@ -82,14 +88,16 @@ final class EndpointsSuite extends CatsEffectSuite {
               } yield {
                 assertEquals(
                   snapshot,
-                  ServerMessage
-                    .Snapshot(SystemStatus("Hello from Smart Home State", 0.0))
+                  ServerMessage.Snapshot(
+                    SystemStatus(SystemStatus.Energy(0.0, 0.0, 0.0))
+                  )
                 )
                 assertEquals(unchanged, None)
                 assertEquals(
                   update,
-                  ServerMessage
-                    .Update(SystemStatus("Hello from Smart Home State", 2100.0))
+                  ServerMessage.Update(
+                    SystemStatus(SystemStatus.Energy(2100.0, 0.0, 0.0))
+                  )
                 )
               }
             }(_.cancel)
@@ -136,14 +144,16 @@ final class EndpointsSuite extends CatsEffectSuite {
               } yield {
                 assertEquals(
                   snapshot,
-                  ServerMessage
-                    .Snapshot(SystemStatus("Hello from Smart Home State", 0.0))
+                  ServerMessage.Snapshot(
+                    SystemStatus(SystemStatus.Energy(0.0, 0.0, 0.0))
+                  )
                 )
                 assertEquals(beforeDebounce, None)
                 assertEquals(
                   update,
-                  ServerMessage
-                    .Update(SystemStatus("Hello from Smart Home State", 2200.0))
+                  ServerMessage.Update(
+                    SystemStatus(SystemStatus.Energy(2200.0, 0.0, 0.0))
+                  )
                 )
                 assertEquals(extraUpdate, None)
               }

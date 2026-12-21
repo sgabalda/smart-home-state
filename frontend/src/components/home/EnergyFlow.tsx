@@ -14,6 +14,7 @@ export type FlowNode = {
   /** Power flowing toward the home (W); negative flows away. */
   flow: number;
   value: ReactNode;
+  flowLabel?: ReactNode;
   details?: ReactNode;
   status?: Status | undefined;
 };
@@ -124,12 +125,13 @@ export function EnergyFlow({
               <div className="mt-2 font-mono text-xl font-semibold tabular-nums sm:text-2xl">
                 {n.value}
               </div>
+              {n.flowLabel && <div className="mt-1 text-xs font-semibold">{n.flowLabel}</div>}
               {n.details && (
                 <div className="mt-2 space-y-0.5 pr-4 font-mono text-xs text-muted-foreground">
                   {n.details}
                 </div>
               )}
-              {n.id !== home.id && (
+              {n.id !== home.id && !n.flowLabel && (
                 <div
                   className={cn(
                     "mt-3 flex min-w-0 items-center gap-1.5 pr-3 text-xs sm:hidden",

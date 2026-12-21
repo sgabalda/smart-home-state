@@ -58,7 +58,12 @@ function Energy() {
               row: 1,
               flow: e.solar.power,
               value: fmtW(e.solar.power),
-              details: <>Today {kwh(e.solar.today)}</>,
+              details: (
+                <>
+                  <div>Discarded {fmtW(e.solar.discarded)}</div>
+                  <div>Today {kwh(e.solar.today)}</div>
+                </>
+              ),
               status: e.solar.status,
             },
             {
@@ -70,6 +75,11 @@ function Energy() {
               row: 2,
               flow: e.grid.power,
               value: fmtW(e.grid.power),
+              flowLabel: (
+                <span className={e.grid.power < 0 ? "text-primary" : "text-warning"}>
+                  {e.grid.power < 0 ? "Exporting" : e.grid.power > 0 ? "Consuming" : "No grid flow"}
+                </span>
+              ),
               details: (
                 <>
                   <div>↓ Import {kwh(e.grid.imported)}</div>

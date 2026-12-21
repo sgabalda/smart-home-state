@@ -89,7 +89,12 @@ export function createHomeStore(initialData: HomeData) {
             ...state.data.energy,
             solar: {
               ...state.data.energy.solar,
-              power: message.data.solarWatts,
+              power: message.data.energy.solarWatts,
+              discarded: message.data.energy.solarDiscardedWatts,
+            },
+            grid: {
+              ...state.data.energy.grid,
+              power: message.data.energy.gridWatts,
             },
           },
         },

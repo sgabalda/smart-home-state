@@ -138,12 +138,15 @@ object Endpoints {
   }
 
   private val defaultSystemStatus =
-    SystemStatus("Hello from Smart Home State", 0.0)
+    SystemStatus(SystemStatus.Energy(0.0, 0.0, 0.0))
 
   private def systemStatus(state: State): SystemStatus =
     SystemStatus(
-      defaultSystemStatus.message,
-      state.powerManagement.production.powerProduced.fold(0.0)(_.toDouble)
+      SystemStatus.Energy(
+        state.powerManagement.production.powerProduced.fold(0.0)(_.toDouble),
+        state.powerManagement.production.powerDiscarded.fold(0.0)(_.toDouble),
+        state.powerManagement.powerFromNetwork.fold(0.0)(_.toDouble)
+      )
     )
 
   def apply(
