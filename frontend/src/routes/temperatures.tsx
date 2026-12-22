@@ -6,19 +6,23 @@ import { SettingsDialog } from "@/components/home/SettingsDialog";
 import { TemperatureReading } from "@/components/home/TemperatureReading";
 import { Tile } from "@/components/home/Tile";
 import { useLiveHome } from "@/lib/home-data";
+import { getMessage, useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/temperatures")({
   head: () => ({
     meta: [
-      { title: "Temperatures — Homeflow" },
+      { title: `${getMessage("en", "temperatures")} — ${getMessage("en", "appName")}` },
       {
         name: "description",
-        content: "Temperature readings and controller status around the house.",
+        content: getMessage("en", "temperaturesDescription"),
       },
-      { property: "og:title", content: "Temperatures — Homeflow" },
+      {
+        property: "og:title",
+        content: `${getMessage("en", "temperatures")} — ${getMessage("en", "appName")}`,
+      },
       {
         property: "og:description",
-        content: "Temperature readings and controller status around the house.",
+        content: getMessage("en", "temperaturesDescription"),
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -28,6 +32,7 @@ export const Route = createFileRoute("/temperatures")({
 });
 
 function Temperatures() {
+  const { t, itemLabel } = useI18n();
   const { temps } = useLiveHome();
   const [selected, setSelected] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -35,15 +40,12 @@ function Temperatures() {
 
   return (
     <>
-      <PageHeader
-        title="Temperatures"
-        hint="Select a reading to see its history; configurable devices also have settings"
-      />
+      <PageHeader title={t("temperatures")} hint={t("temperaturesHint")} />
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {temps.map((temperature) => (
           <Tile
             key={temperature.id}
-            label={temperature.label}
+            label={itemLabel(temperature.id, temperature.label)}
             status={temperature.status}
             selected={selected === temperature.id}
             onSelect={() =>
@@ -66,7 +68,9 @@ function Temperatures() {
       )}
       <SettingsDialog
         id={selected}
-        title={selectedTemperature?.label ?? ""}
+        title={
+          selectedTemperature ? itemLabel(selectedTemperature.id, selectedTemperature.label) : ""
+        }
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
       />

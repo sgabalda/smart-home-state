@@ -1,6 +1,7 @@
 import { Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Status } from "@/lib/home-data";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { StatusIcon } from "./StatusIcon";
 
@@ -23,6 +24,7 @@ export function Tile({
   onSettings,
   className,
 }: Props) {
+  const { t } = useI18n();
   const base = cn(
     "relative h-full w-full rounded-xl border bg-card p-4 text-left text-card-foreground shadow-panel transition",
     selected ? "border-primary ring-2 ring-primary/40" : onSelect && "hover:border-primary/50",
@@ -47,7 +49,7 @@ export function Tile({
       {selected && onSettings && (
         <button
           type="button"
-          aria-label={`${label} settings`}
+          aria-label={t("settingsTitle", { name: label })}
           onClick={onSettings}
           className="absolute -right-2.5 -top-2.5 z-10 grid size-8 place-items-center rounded-full bg-primary text-primary-foreground shadow-panel transition hover:scale-110"
         >

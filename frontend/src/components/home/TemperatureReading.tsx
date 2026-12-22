@@ -1,5 +1,6 @@
 import { Thermometer, Wind } from "lucide-react";
 import type { HomeData } from "@/lib/home-types";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export function TemperatureReading({
@@ -9,6 +10,7 @@ export function TemperatureReading({
   temperature: HomeData["temps"][number];
   compact?: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <div className={cn("flex gap-3", compact ? "items-center justify-between" : "flex-col")}>
       <div className="flex min-w-0 items-center gap-2">
@@ -27,7 +29,7 @@ export function TemperatureReading({
               temperature.fan.on ? "text-primary" : "text-muted-foreground",
             )}
           >
-            {temperature.fan.on ? "ON" : "OFF"}
+            {temperature.fan.on ? t("fanOn") : t("fanOff")}
           </span>
         </div>
       ) : temperature.heaterState ? (
@@ -39,7 +41,7 @@ export function TemperatureReading({
               : "bg-info/15 text-info",
           )}
         >
-          {temperature.heaterState}
+          {t(temperature.heaterState === "hot" ? "stateHot" : "stateCold")}
         </span>
       ) : null}
       <span className="font-mono text-2xl font-semibold tabular-nums">

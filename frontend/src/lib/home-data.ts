@@ -1,16 +1,17 @@
 import { useHomeData } from "./home-store";
 import type { EnergyTone, HomeData, Status } from "./home-types";
+import { getMessage, type Language, type MessageKey } from "./i18n";
 
 export type { LoadState, Status } from "./home-types";
 export type { EnergyTone } from "./home-types";
 export type Period = "24h" | "7d" | "30d";
 export type SettingField = {
   key: string;
-  label: string;
+  label: MessageKey;
   kind: "number" | "switch" | "select";
   value: number | boolean | string;
   unit?: string;
-  options?: string[];
+  options?: MessageKey[];
 };
 
 /** Existing pages keep this API; data now comes from the shared bootstrap/socket store. */
@@ -56,6 +57,7 @@ export function series(
   amp: number,
   min = -Infinity,
   max = Infinity,
+  language: Language = "en",
 ) {
   const n = period === "24h" ? 48 : period === "7d" ? 84 : 30;
   const out: { label: string; value: number }[] = [];
@@ -70,8 +72,10 @@ export function series(
       period === "24h"
         ? `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`
         : period === "7d"
-          ? `D${Math.floor(i / 12) + 1} ${String((i % 12) * 2).padStart(2, "0")}h`
-          : `Day ${i + 1}`;
+          ? getMessage(language, "chartDayHour")
+              .replace("{day}", String(Math.floor(i / 12) + 1))
+              .replace("{hour}", String((i % 12) * 2).padStart(2, "0"))
+          : getMessage(language, "chartDay").replace("{day}", String(i + 1));
     out.push({ label, value: Math.round(v * 10) / 10 });
   }
   return out;
@@ -80,7 +84,7 @@ export function series(
 export const chartMeta: Record<
   string,
   {
-    title: string;
+    title: MessageKey;
     seed: number;
     base: number;
     amp: number;
@@ -89,10 +93,10 @@ export const chartMeta: Record<
     max?: number;
   }
 > = {
-  solar: { title: "Solar production", seed: 1, base: 3050, amp: 1200, unit: "W", min: 0 },
-  grid: { title: "Grid power (+import / −export)", seed: 3, base: 0, amp: 1500, unit: "W" },
+  solar: { title: "solarProduction", seed: 1, base: 3050, amp: 1200, unit: "W", min: 0 },
+  grid: { title: "gridPower", seed: 3, base: 0, amp: 1500, unit: "W" },
   battery: {
-    title: "Battery state of charge",
+    title: "batteryStateOfCharge",
     seed: 4,
     base: 60,
     amp: 30,
@@ -100,97 +104,97 @@ export const chartMeta: Record<
     min: 0,
     max: 100,
   },
-  home: { title: "Home consumption", seed: 5, base: 1800, amp: 900, unit: "W", min: 200 },
-  tank: { title: "Tank level", seed: 6, base: 65, amp: 15, unit: "%", min: 0, max: 100 },
-  pond: { title: "Pond level", seed: 7, base: 45, amp: 10, unit: "%", min: 0, max: 100 },
-  car: { title: "Car charger power", seed: 8, base: 2000, amp: 2500, unit: "W", min: 0 },
-  heater: { title: "Water heater power", seed: 9, base: 700, amp: 900, unit: "W", min: 0 },
-  stove: { title: "Infrared stove power", seed: 10, base: 400, amp: 800, unit: "W", min: 0 },
-  pool: { title: "Pool pump power", seed: 11, base: 300, amp: 400, unit: "W", min: 0 },
-  outdoor: { title: "Outdoor temperature", seed: 12, base: 9, amp: 8, unit: "°C" },
+  home: { title: "homeConsumption", seed: 5, base: 1800, amp: 900, unit: "W", min: 200 },
+  tank: { title: "tankLevel", seed: 6, base: 65, amp: 15, unit: "%", min: 0, max: 100 },
+  pond: { title: "pondLevel", seed: 7, base: 45, amp: 10, unit: "%", min: 0, max: 100 },
+  car: { title: "carChargerPower", seed: 8, base: 2000, amp: 2500, unit: "W", min: 0 },
+  heater: { title: "waterHeaterPower", seed: 9, base: 700, amp: 900, unit: "W", min: 0 },
+  stove: { title: "infraredStovePower", seed: 10, base: 400, amp: 800, unit: "W", min: 0 },
+  pool: { title: "poolPumpPower", seed: 11, base: 300, amp: 400, unit: "W", min: 0 },
+  outdoor: { title: "outdoorTemperature", seed: 12, base: 9, amp: 8, unit: "°C" },
   "batteries-closet": {
-    title: "Batteries closet temperature",
+    title: "batteriesClosetTemperature",
     seed: 13,
     base: 25,
     amp: 4,
     unit: "°C",
   },
   "electronics-closet": {
-    title: "Electronics closet temperature",
+    title: "electronicsClosetTemperature",
     seed: 14,
     base: 30,
     amp: 3,
     unit: "°C",
   },
   "battery-temperature": {
-    title: "Battery temperature",
+    title: "batteryTemperature",
     seed: 16,
     base: 25,
     amp: 3,
     unit: "°C",
   },
-  "water-heater": { title: "Water heater temperature", seed: 15, base: 50, amp: 8, unit: "°C" },
+  "water-heater": { title: "waterHeaterTemperature", seed: 15, base: 50, amp: 8, unit: "°C" },
 };
 
 const loadSettings = (max: number): SettingField[] => [
-  { key: "enabled", label: "Automatic control", kind: "switch", value: true },
+  { key: "enabled", label: "automaticControl", kind: "switch", value: true },
   {
     key: "mode",
-    label: "Mode",
+    label: "mode",
     kind: "select",
-    value: "Solar surplus",
-    options: ["Solar surplus", "Schedule", "Always on"],
+    value: "solarSurplus",
+    options: ["solarSurplus", "schedule", "alwaysOn"],
   },
-  { key: "minSurplus", label: "Minimum surplus to start", kind: "number", value: 500, unit: "W" },
-  { key: "maxPower", label: "Maximum power", kind: "number", value: max, unit: "W" },
-  { key: "priority", label: "Priority", kind: "number", value: 1 },
+  { key: "minSurplus", label: "minimumSurplusToStart", kind: "number", value: 500, unit: "W" },
+  { key: "maxPower", label: "maximumPower", kind: "number", value: max, unit: "W" },
+  { key: "priority", label: "priority", kind: "number", value: 1 },
 ];
 
 export const settingsFor: Record<string, SettingField[]> = {
-  outdoor: [{ key: "target", label: "Temperature target", kind: "number", value: 20, unit: "°C" }],
+  outdoor: [{ key: "target", label: "temperatureTarget", kind: "number", value: 20, unit: "°C" }],
   "batteries-closet": [
-    { key: "target", label: "Temperature target", kind: "number", value: 25, unit: "°C" },
+    { key: "target", label: "temperatureTarget", kind: "number", value: 25, unit: "°C" },
   ],
   "electronics-closet": [
-    { key: "target", label: "Temperature target", kind: "number", value: 30, unit: "°C" },
+    { key: "target", label: "temperatureTarget", kind: "number", value: 30, unit: "°C" },
   ],
   "battery-temperature": [
-    { key: "target", label: "Temperature target", kind: "number", value: 25, unit: "°C" },
+    { key: "target", label: "temperatureTarget", kind: "number", value: 25, unit: "°C" },
   ],
   "water-heater": [
-    { key: "target", label: "Temperature target", kind: "number", value: 40, unit: "°C" },
+    { key: "target", label: "temperatureTarget", kind: "number", value: 40, unit: "°C" },
   ],
   solar: [
-    { key: "peak", label: "Peak power", kind: "number", value: 5400, unit: "Wp" },
-    { key: "alerts", label: "Low production alerts", kind: "switch", value: true },
+    { key: "peak", label: "peakPower", kind: "number", value: 5400, unit: "Wp" },
+    { key: "alerts", label: "lowProductionAlerts", kind: "switch", value: true },
   ],
   grid: [
-    { key: "contract", label: "Contracted power", kind: "number", value: 5750, unit: "W" },
-    { key: "export", label: "Allow export", kind: "switch", value: true },
-    { key: "exportLimit", label: "Export limit", kind: "number", value: 3000, unit: "W" },
+    { key: "contract", label: "contractedPower", kind: "number", value: 5750, unit: "W" },
+    { key: "export", label: "allowExport", kind: "switch", value: true },
+    { key: "exportLimit", label: "exportLimit", kind: "number", value: 3000, unit: "W" },
   ],
   battery: [
-    { key: "minSoc", label: "Minimum SoC", kind: "number", value: 15, unit: "%" },
-    { key: "maxSoc", label: "Maximum SoC", kind: "number", value: 95, unit: "%" },
-    { key: "gridCharge", label: "Charge from grid", kind: "switch", value: false },
+    { key: "minSoc", label: "minimumSoc", kind: "number", value: 15, unit: "%" },
+    { key: "maxSoc", label: "maximumSoc", kind: "number", value: 95, unit: "%" },
+    { key: "gridCharge", label: "chargeFromGrid", kind: "switch", value: false },
     {
       key: "mode",
-      label: "Mode",
+      label: "mode",
       kind: "select",
-      value: "Self-consumption",
-      options: ["Self-consumption", "Backup", "Time of use"],
+      value: "selfConsumption",
+      options: ["selfConsumption", "backup", "timeOfUse"],
     },
   ],
-  home: [{ key: "alert", label: "High consumption alert", kind: "number", value: 5000, unit: "W" }],
+  home: [{ key: "alert", label: "highConsumptionAlert", kind: "number", value: 5000, unit: "W" }],
   tank: [
-    { key: "capacity", label: "Capacity", kind: "number", value: 5000, unit: "L" },
-    { key: "low", label: "Low level alert", kind: "number", value: 20, unit: "%" },
-    { key: "autoFill", label: "Auto-fill from well", kind: "switch", value: true },
+    { key: "capacity", label: "capacity", kind: "number", value: 5000, unit: "L" },
+    { key: "low", label: "lowLevelAlert", kind: "number", value: 20, unit: "%" },
+    { key: "autoFill", label: "autoFillFromWell", kind: "switch", value: true },
   ],
   pond: [
-    { key: "capacity", label: "Capacity", kind: "number", value: 12000, unit: "L" },
-    { key: "low", label: "Low level alert", kind: "number", value: 30, unit: "%" },
-    { key: "irrigation", label: "Use for irrigation", kind: "switch", value: true },
+    { key: "capacity", label: "capacity", kind: "number", value: 12000, unit: "L" },
+    { key: "low", label: "lowLevelAlert", kind: "number", value: 30, unit: "%" },
+    { key: "irrigation", label: "useForIrrigation", kind: "switch", value: true },
   ],
   car: loadSettings(7400),
   heater: loadSettings(2000),

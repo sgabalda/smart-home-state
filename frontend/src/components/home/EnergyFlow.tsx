@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, type LucideIcon } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { fmtW, type EnergyTone, type Status } from "@/lib/home-data";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { Tile } from "./Tile";
 
@@ -56,6 +57,7 @@ export function EnergyFlow({
   onSelect?: (id: string) => void;
   onSettings?: (id: string) => void;
 }) {
+  const { t } = useI18n();
   const all: FlowNode[] = [...nodes, { ...home, col: 2, row: 2, flow: 0 }];
   return (
     <div className="relative grid auto-rows-fr grid-cols-1 gap-y-4 pl-12 sm:grid-cols-3 sm:grid-rows-[1fr_1fr] sm:gap-x-16 sm:gap-y-14 sm:pl-0">
@@ -160,11 +162,11 @@ export function EnergyFlow({
                         <ArrowDown className="size-3.5 shrink-0" />
                       )}
                       <span className="min-w-0">
-                        {fmtW(Math.abs(n.flow))} {n.flow < 0 ? "from" : "to"} {home.label}
+                        {fmtW(Math.abs(n.flow))} {n.flow < 0 ? t("from") : t("to")} {home.label}
                       </span>
                     </>
                   ) : (
-                    <span>No flow</span>
+                    <span>{t("noFlow")}</span>
                   )}
                 </div>
               )}

@@ -29,33 +29,33 @@ export function createMockHomeSnapshot(tick = 0): HomeData {
     temps: [
       {
         id: "outdoor",
-        label: "Outdoors",
+        label: "outdoor",
         value: 8.7 + 0.2 * Math.sin(tick + 1),
         status: undefined,
       },
       {
         id: "batteries-closet",
-        label: "Batteries closet",
+        label: "batteries-closet",
         value: 25.1 + 0.2 * Math.sin(tick + 2),
         status: undefined,
         fan: { on: true, synchronized: true },
       },
       {
         id: "electronics-closet",
-        label: "Electronics closet",
+        label: "electronics-closet",
         value: 31.6 + 0.3 * Math.sin(tick + 3),
         status: "syncing",
         fan: { on: false, synchronized: false },
       },
       {
         id: "battery-temperature",
-        label: "Battery",
+        label: "battery-temperature",
         value: 24.3 + 0.1 * Math.sin(tick),
         status: undefined,
       },
       {
         id: "water-heater",
-        label: "Water heater",
+        label: "water-heater",
         value: 54.2 + 0.3 * Math.sin(tick + 2),
         status: undefined,
         heaterState: "hot",
@@ -63,19 +63,19 @@ export function createMockHomeSnapshot(tick = 0): HomeData {
     ],
     water: {
       reservoirs: [
-        { id: "tank", label: "Tank", capacity: 5000, height: 2, pct: 68, status: undefined },
-        { id: "pond", label: "Pond", capacity: 12000, height: 1.5, pct: 41, status: "warning" },
+        { id: "tank", label: "tank", capacity: 5000, height: 2, pct: 68, status: undefined },
+        { id: "pond", label: "pond", capacity: 12000, height: 1.5, pct: 41, status: "warning" },
       ],
       pumps: [
-        { id: "well", label: "Well pump", on: true },
-        { id: "irrigation", label: "Irrigation pump", on: false },
+        { id: "well", label: "well", on: true },
+        { id: "irrigation", label: "irrigation", on: false },
       ],
     },
     loads: [
-      { id: "car", label: "Car charger", state: "on", power: car, today: 11.2, status: undefined },
+      { id: "car", label: "car", state: "on", power: car, today: 11.2, status: undefined },
       {
         id: "heater",
-        label: "Water heater",
+        label: "heater",
         state: "on",
         power: heater,
         today: 3.1,
@@ -83,13 +83,13 @@ export function createMockHomeSnapshot(tick = 0): HomeData {
       },
       {
         id: "stove",
-        label: "Infrared stove",
+        label: "stove",
         state: "off",
         power: 0,
         today: 1.4,
         status: "syncing",
       },
-      { id: "pool", label: "Pool pump", state: "disabled", power: 0, today: 0, status: "error" },
+      { id: "pool", label: "pool", state: "disabled", power: 0, today: 0, status: "error" },
     ],
   };
 }
