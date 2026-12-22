@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 const english = {
-  appName: "Homeflow",
+  appName: "Ca l'espiga",
   language: "Language",
   navOverview: "Overview",
   navEnergy: "Energy",
@@ -156,7 +156,7 @@ const english = {
 export type MessageKey = keyof typeof english;
 
 const catalan: Record<MessageKey, string> = {
-  appName: "Flux de la llar",
+  appName: "Ca l'espiga",
   language: "Idioma",
   navOverview: "Resum",
   navEnergy: "Energia",
@@ -360,7 +360,7 @@ type I18nContextValue = {
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguage] = useState<Language>("en");
+  const [language, setLanguage] = useState<Language>("ca");
 
   useEffect(() => {
     document.documentElement.lang = language;

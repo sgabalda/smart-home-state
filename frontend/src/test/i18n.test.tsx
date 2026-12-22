@@ -13,7 +13,7 @@ function TranslatedHint() {
 }
 
 describe("frontend translations", () => {
-  it("switches between English and Catalan from the language links", () => {
+  it("defaults to Catalan and allows switching between Catalan and English", () => {
     render(
       <I18nProvider>
         <LanguageSelector />
@@ -21,15 +21,16 @@ describe("frontend translations", () => {
       </I18nProvider>,
     );
 
-    expect(screen.getByText("Live readings from around the house")).toBeInTheDocument();
-    expect(screen.getByText("Homeflow")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "CA" }));
     expect(screen.getByText("Lectures en directe de la casa")).toBeInTheDocument();
-    expect(screen.getByText("Flux de la llar")).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute("lang", "ca");
+    expect(screen.getByText("Ca l'espiga")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "EN" }));
     expect(screen.getByText("Live readings from around the house")).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute("lang", "en");
+
+    fireEvent.click(screen.getByRole("button", { name: "CA" }));
+    expect(screen.getByText("Lectures en directe de la casa")).toBeInTheDocument();
+    expect(document.documentElement).toHaveAttribute("lang", "ca");
   });
 });
