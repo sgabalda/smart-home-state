@@ -3,8 +3,10 @@ package calespiga.processor.heater
 import calespiga.config.OfflineDetectorConfig
 import calespiga.model.Event
 import calespiga.model.Event.EventData
+import calespiga.model.OfflineOnlineSignal
 import calespiga.processor.SingleProcessor
 import calespiga.processor.utils.OfflineDetector
+import com.softwaremill.quicklens.*
 
 private object HeaterOfflineDetector {
 
@@ -20,5 +22,12 @@ private object HeaterOfflineDetector {
       heaterId: String,
       onlineStatusItem: String
   ): SingleProcessor =
-    OfflineDetector(offlineConfig, heaterId, eventMatcher, onlineStatusItem)
+    OfflineDetector(
+      offlineConfig,
+      heaterId,
+      eventMatcher,
+      onlineStatusItem,
+      (state, onlineState: OfflineOnlineSignal) =>
+        state.modify(_.heater.online).setTo(Some(onlineState))
+    )
 }

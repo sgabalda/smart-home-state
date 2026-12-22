@@ -17,6 +17,8 @@ const temperatureSchema = z
     label: z.string().min(1).max(100),
     value: z.number().finite().min(-100).max(150),
     status: statusSchema.optional(),
+    fan: z.object({ on: z.boolean(), synchronized: z.boolean() }).strict().optional(),
+    heaterState: z.enum(["hot", "cold"]).optional(),
   })
   .strict();
 const reservoirSchema = z
@@ -92,7 +94,22 @@ const systemStatusSchema: z.ZodType<SystemStatus> = z
         batterySoc: z.number().finite(),
       })
       .strict(),
-    temperatures: z.object({ batteryCelsius: z.number().finite() }).strict(),
+    temperatures: z
+      .object({
+        batteryCelsius: z.number().finite(),
+        outdoorCelsius: z.number().finite(),
+        batteriesClosetCelsius: z.number().finite(),
+        electronicsClosetCelsius: z.number().finite(),
+        waterHeaterCelsius: z.number().finite(),
+        batteryFanOn: z.boolean(),
+        batteryFanSynchronized: z.boolean(),
+        electronicsFanOn: z.boolean(),
+        electronicsFanSynchronized: z.boolean(),
+        temperatureControllerOffline: z.boolean(),
+        heaterHot: z.boolean(),
+        heaterControllerOffline: z.boolean(),
+      })
+      .strict(),
   })
   .strict();
 const serverMessageSchema: z.ZodType<ServerMessage> = z.discriminatedUnion("type", [

@@ -28,6 +28,8 @@ export type HomeData = {
     label: string;
     value: number;
     status: Status | undefined;
+    fan?: { on: boolean; synchronized: boolean };
+    heaterState?: "hot" | "cold";
   }>;
   water: {
     reservoirs: Array<{

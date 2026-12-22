@@ -1,6 +1,9 @@
 package calespiga.http
 
 import calespiga.HealthStatusManager
+import calespiga.model.FanSignal
+import calespiga.model.HeaterSignal
+import calespiga.model.OfflineOnlineSignal
 import calespiga.model.State
 import calespiga.shared.ServerMessage
 import calespiga.shared.SystemStatus
@@ -30,6 +33,23 @@ final class EndpointsSuite extends CatsEffectSuite {
         power = Some(-180.0f),
         soc = Some(68.0f),
         temperature = Some(27.5f)
+      ),
+      temperatures = State.Temperatures(
+        externalTemperature = Some(12.5),
+        batteriesClosetTemperature = Some(28.5),
+        electronicsTemperature = Some(31.5),
+        online = Some(OfflineOnlineSignal.Offline)
+      ),
+      fans = State.Fans(
+        fanBatteriesLatestCommandSent = Some(FanSignal.On),
+        fanBatteriesStatus = FanSignal.On,
+        fanElectronicsLatestCommandSent = Some(FanSignal.On),
+        fanElectronicsStatus = FanSignal.Off
+      ),
+      heater = State.Heater(
+        isHot = HeaterSignal.Hot,
+        temperature = Some(52.4),
+        online = Some(OfflineOnlineSignal.Offline)
       )
     )
 
@@ -59,7 +79,20 @@ final class EndpointsSuite extends CatsEffectSuite {
                 SystemStatus(
                   SystemStatus.Energy(2100.0, 275.0, -350.0, 1560.0, -180.0,
                     68.0),
-                  SystemStatus.Temperatures(27.5)
+                  SystemStatus.Temperatures(
+                    27.5,
+                    12.5,
+                    28.5,
+                    31.5,
+                    52.4,
+                    batteryFanOn = true,
+                    batteryFanSynchronized = true,
+                    electronicsFanOn = false,
+                    electronicsFanSynchronized = false,
+                    temperatureControllerOffline = true,
+                    heaterHot = true,
+                    heaterControllerOffline = true
+                  )
                 )
               )
             )

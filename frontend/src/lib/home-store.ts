@@ -1,6 +1,12 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 import type { ServerMessage } from "@/generated/api-types";
-import type { HomeConnectionStatus, HomeData, HomeDataPatch, SystemStatus } from "./home-types";
+import type {
+  HomeConnectionStatus,
+  HomeData,
+  HomeDataPatch,
+  Status,
+  SystemStatus,
+} from "./home-types";
 
 type HomeState = {
   data: HomeData;
@@ -32,6 +38,11 @@ function mergeById<T extends { id: string }>(
     return mergeDefined(item, patch);
   });
   return changed ? next : current;
+}
+
+function fanSyncStatus(offline: boolean, synchronized: boolean): Status | undefined {
+  if (offline) return "error";
+  return synchronized ? undefined : "syncing";
 }
 
 /** Pure canonical patch reducer, shared by mock and real socket messages. */
@@ -107,6 +118,53 @@ export function createHomeStore(initialData: HomeData) {
               power: message.data.energy.homeConsumptionWatts,
             },
           },
+          temps: [
+            {
+              id: "outdoor",
+              label: "Outdoors",
+              value: message.data.temperatures.outdoorCelsius,
+              status: message.data.temperatures.temperatureControllerOffline ? "error" : undefined,
+            },
+            {
+              id: "batteries-closet",
+              label: "Batteries closet",
+              value: message.data.temperatures.batteriesClosetCelsius,
+              status: fanSyncStatus(
+                message.data.temperatures.temperatureControllerOffline,
+                message.data.temperatures.batteryFanSynchronized,
+              ),
+              fan: {
+                on: message.data.temperatures.batteryFanOn,
+                synchronized: message.data.temperatures.batteryFanSynchronized,
+              },
+            },
+            {
+              id: "electronics-closet",
+              label: "Electronics closet",
+              value: message.data.temperatures.electronicsClosetCelsius,
+              status: fanSyncStatus(
+                message.data.temperatures.temperatureControllerOffline,
+                message.data.temperatures.electronicsFanSynchronized,
+              ),
+              fan: {
+                on: message.data.temperatures.electronicsFanOn,
+                synchronized: message.data.temperatures.electronicsFanSynchronized,
+              },
+            },
+            {
+              id: "battery-temperature",
+              label: "Battery",
+              value: message.data.temperatures.batteryCelsius,
+              status: undefined,
+            },
+            {
+              id: "water-heater",
+              label: "Water heater",
+              value: message.data.temperatures.waterHeaterCelsius,
+              status: message.data.temperatures.heaterControllerOffline ? "error" : undefined,
+              heaterState: message.data.temperatures.heaterHot ? "hot" : "cold",
+            },
+          ],
         },
         systemStatus: message.data,
       };

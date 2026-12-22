@@ -2,6 +2,7 @@ package calespiga.processor.heater
 
 import calespiga.model.Action
 import calespiga.model.Event
+import calespiga.model.OfflineOnlineSignal
 import calespiga.model.State
 import calespiga.processor.ProcessorConfigHelper
 import calespiga.processor.utils.OfflineDetector
@@ -30,7 +31,7 @@ class HeaterOfflineDetectorSuite extends FunSuite {
         config.timeoutDuration
       )
     )
-    assertEquals(newState, state)
+    assertEquals(newState.heater.online, Some(OfflineOnlineSignal.Online))
     assertEquals(actions, expectedActions)
   }
 
@@ -50,7 +51,7 @@ class HeaterOfflineDetectorSuite extends FunSuite {
         config.timeoutDuration
       )
     )
-    assertEquals(newState, state)
+    assertEquals(newState.heater.online, Some(OfflineOnlineSignal.Online))
     assertEquals(actions, expectedActions)
   }
 
@@ -77,5 +78,15 @@ class HeaterOfflineDetectorSuite extends FunSuite {
     val (newState, actions) = detector.process(state, event, now)
     assertEquals(newState, state)
     assertEquals(actions, Set.empty)
+  }
+
+  test("OfflineDetected records the heater controller as offline") {
+    val (newState, _) = detector.process(
+      State(),
+      Event.System.OfflineDetected(id + OfflineDetector.ID_SUFFIX),
+      now
+    )
+
+    assertEquals(newState.heater.online, Some(OfflineOnlineSignal.Offline))
   }
 }

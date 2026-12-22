@@ -27,14 +27,39 @@ export function createMockHomeSnapshot(tick = 0): HomeData {
       home: { power: home, today: 9.6, status: undefined },
     },
     temps: [
-      { id: "indoor", label: "Indoor", value: 21.4 + 0.1 * Math.sin(tick), status: undefined },
       {
         id: "outdoor",
-        label: "Outdoor",
+        label: "Outdoors",
         value: 8.7 + 0.2 * Math.sin(tick + 1),
-        status: "warning",
+        status: undefined,
       },
-      { id: "dhw", label: "Hot water", value: 54.2 + 0.3 * Math.sin(tick + 2), status: undefined },
+      {
+        id: "batteries-closet",
+        label: "Batteries closet",
+        value: 25.1 + 0.2 * Math.sin(tick + 2),
+        status: undefined,
+        fan: { on: true, synchronized: true },
+      },
+      {
+        id: "electronics-closet",
+        label: "Electronics closet",
+        value: 31.6 + 0.3 * Math.sin(tick + 3),
+        status: "syncing",
+        fan: { on: false, synchronized: false },
+      },
+      {
+        id: "battery-temperature",
+        label: "Battery",
+        value: 24.3 + 0.1 * Math.sin(tick),
+        status: undefined,
+      },
+      {
+        id: "water-heater",
+        label: "Water heater",
+        value: 54.2 + 0.3 * Math.sin(tick + 2),
+        status: undefined,
+        heaterState: "hot",
+      },
     ],
     water: {
       reservoirs: [

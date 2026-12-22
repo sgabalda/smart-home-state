@@ -48,6 +48,21 @@ export interface components {
     Temperatures: {
       /** Format: double */
       batteryCelsius: number;
+      /** Format: double */
+      outdoorCelsius: number;
+      /** Format: double */
+      batteriesClosetCelsius: number;
+      /** Format: double */
+      electronicsClosetCelsius: number;
+      /** Format: double */
+      waterHeaterCelsius: number;
+      batteryFanOn: boolean;
+      batteryFanSynchronized: boolean;
+      electronicsFanOn: boolean;
+      electronicsFanSynchronized: boolean;
+      temperatureControllerOffline: boolean;
+      heaterHot: boolean;
+      heaterControllerOffline: boolean;
     };
   };
   responses: never;

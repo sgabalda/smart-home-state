@@ -3,7 +3,6 @@ import {
   BatteryCharging,
   Droplets,
   Home,
-  Thermometer,
   UtilityPole,
   Sun,
   Car,
@@ -13,6 +12,7 @@ import {
 import { EnergyFlow } from "@/components/home/EnergyFlow";
 import { PageHeader } from "@/components/home/PageHeader";
 import { TankGauge } from "@/components/home/TankGauge";
+import { TemperatureReading } from "@/components/home/TemperatureReading";
 import { Tile } from "@/components/home/Tile";
 import {
   batteryTemperatureStatus,
@@ -54,7 +54,7 @@ function Section({
   children,
 }: {
   title: string;
-  to?: "/energy" | "/water" | "/loads";
+  to?: "/energy" | "/water" | "/loads" | "/temperatures";
   children: React.ReactNode;
 }) {
   return (
@@ -155,19 +155,11 @@ function Overview() {
             />
           </Section>
         </div>
-        <Section title="Temperatures">
+        <Section title="Temperatures" to="/temperatures">
           <div className="grid gap-3">
             {d.temps.map((t) => (
               <Tile key={t.id} label={t.label} status={t.status}>
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Thermometer className="size-4 text-solar" />
-                    {t.label}
-                  </span>
-                  <span className="mr-4 font-mono text-2xl font-semibold tabular-nums">
-                    {t.value.toFixed(1)}°C
-                  </span>
-                </div>
+                <TemperatureReading temperature={t} compact />
               </Tile>
             ))}
           </div>
