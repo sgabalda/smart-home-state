@@ -132,10 +132,10 @@ function Energy() {
                   </div>
                   <div>{e.battery.temp.toFixed(1)}°C</div>
                   <div>
-                    ↓ {t("charging")} {kwh(e.battery.charged)}
+                    ↓ {t("charged")} {kwh(e.battery.charged)}
                   </div>
                   <div>
-                    ↑ {t("discharging")} {kwh(e.battery.discharged)}
+                    ↑ {t("discharged")} {kwh(e.battery.discharged)}
                   </div>
                 </>
               ),

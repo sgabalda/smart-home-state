@@ -72,10 +72,11 @@ export function series(
       period === "24h"
         ? `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`
         : period === "7d"
-          ? getMessage(language, "chartDayHour")
-              .replace("{day}", String(Math.floor(i / 12) + 1))
-              .replace("{hour}", String((i % 12) * 2).padStart(2, "0"))
-          : getMessage(language, "chartDay").replace("{day}", String(i + 1));
+          ? getMessage(language, "chartDayHour", {
+              day: Math.floor(i / 12) + 1,
+              hour: String((i % 12) * 2).padStart(2, "0"),
+            })
+          : getMessage(language, "chartDay", { day: i + 1 });
     out.push({ label, value: Math.round(v * 10) / 10 });
   }
   return out;

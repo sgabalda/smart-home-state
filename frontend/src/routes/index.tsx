@@ -168,9 +168,9 @@ function Overview() {
         </div>
         <Section title={t("temperatures")} to="/temperatures">
           <div className="grid gap-3">
-            {d.temps.map((t) => (
-              <Tile key={t.id} label={itemLabel(t.id, t.label)} status={t.status}>
-                <TemperatureReading temperature={t} compact />
+            {d.temps.map((temp) => (
+              <Tile key={temp.id} label={itemLabel(temp.id, temp.label)} status={temp.status}>
+                <TemperatureReading temperature={temp} compact />
               </Tile>
             ))}
           </div>

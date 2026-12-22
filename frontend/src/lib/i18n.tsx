@@ -47,6 +47,8 @@ const english = {
   noGridFlow: "No grid flow",
   charging: "Charging",
   discharging: "Discharging",
+  charged: "Charged",
+  discharged: "Discharged",
   discarded: "Discarded",
   today: "Today",
   import: "Import",
@@ -203,6 +205,8 @@ const catalan: Record<MessageKey, string> = {
   noGridFlow: "Sense flux de xarxa",
   charging: "Carregant",
   discharging: "Descarregant",
+  charged: "Carregat",
+  discharged: "Descarregat",
   discarded: "Descartada",
   today: "Avui",
   import: "Importats",
@@ -243,11 +247,11 @@ const catalan: Record<MessageKey, string> = {
   period24Hours: "24 h",
   period7Days: "7 dies",
   period30Days: "30 dies",
-  settingsTitle: "Configuració de {name}",
+  settingsTitle: "Configuració: {name}",
   settingsDescription: "Els canvis s'apliquen a l'automatització d'aquest dispositiu.",
   cancel: "Cancel·la",
   save: "Desa",
-  settingsSaved: "S'ha desat la configuració de {name}",
+  settingsSaved: "S'ha desat la configuració ({name})",
   todayEnergy: "Avui {value} kWh",
   chartDayHour: "D{day} a les {hour} h",
   chartDay: "Dia {day}",
@@ -277,7 +281,7 @@ const catalan: Record<MessageKey, string> = {
   maximumPower: "Potència màxima",
   priority: "Prioritat",
   temperatureTarget: "Temperatura objectiu",
-  peakPower: "Potència màxima",
+  peakPower: "Potència pic",
   lowProductionAlerts: "Avisos de baixa producció",
   contractedPower: "Potència contractada",
   allowExport: "Permet l'exportació",
@@ -316,8 +320,15 @@ const messages: Record<Language, Record<MessageKey, string>> = {
 
 export type Language = "en" | "ca";
 
-export function getMessage(language: Language, key: MessageKey): string {
-  return messages[language][key];
+export function getMessage(
+  language: Language,
+  key: MessageKey,
+  values: Record<string, string | number> = {},
+): string {
+  let text = messages[language][key];
+  for (const [name, value] of Object.entries(values))
+    text = text.replaceAll(`{${name}}`, String(value));
+  return text;
 }
 
 const itemMessages: Record<string, MessageKey> = {
@@ -336,54 +347,50 @@ const itemMessages: Record<string, MessageKey> = {
   pool: "itemPoolPump",
 };
 
-const knownItemLabels: Record<string, string> = {
-  outdoor: "Outdoors",
-  "batteries-closet": "Batteries closet",
-  "electronics-closet": "Electronics closet",
-  "battery-temperature": "Battery",
-  "water-heater": "Water heater",
-  heater: "Water heater",
-  tank: "Tank",
-  pond: "Pond",
-  well: "Well pump",
-  irrigation: "Irrigation pump",
-  car: "Car charger",
-  stove: "Infrared stove",
-  pool: "Pool pump",
-};
-
 type I18nContextValue = {
   language: Language;
   setLanguage: (language: Language) => void;
 };
 
-const I18nContext = createContext<I18nContextValue | null>(null);
+const I18nContext = createContext<I18nContextValue>({
+  language: "ca",
+  setLanguage: () => {},
+});
+const LANGUAGE_STORAGE_KEY = "homeflow-language";
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguage] = useState<Language>("ca");
+  const [storedLanguage, setStoredLanguage] = useState<Language | null>(null);
+  const language = storedLanguage ?? "ca";
+
+  useEffect(() => {
+    const savedLanguage = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    if (savedLanguage === "ca" || savedLanguage === "en") setStoredLanguage(savedLanguage);
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = language;
-  }, [language]);
+    if (storedLanguage) window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+  }, [language, storedLanguage]);
 
-  return <I18nContext.Provider value={{ language, setLanguage }}>{children}</I18nContext.Provider>;
+  return (
+    <I18nContext.Provider
+      value={{ language, setLanguage: (nextLanguage) => setStoredLanguage(nextLanguage) }}
+    >
+      {children}
+    </I18nContext.Provider>
+  );
 }
 
 export function useI18n() {
   const context = useContext(I18nContext);
-  if (!context) throw new Error("useI18n must be used within I18nProvider");
 
   const t = (key: MessageKey, values: Record<string, string | number> = {}) => {
-    let text = messages[context.language][key];
-    for (const [name, value] of Object.entries(values))
-      text = text.replaceAll(`{${name}}`, String(value));
-    return text;
+    return getMessage(context.language, key, values);
   };
 
-  const itemLabel = (id: string, label: string) => {
-    const canonicalLabel = knownItemLabels[id];
+  const itemLabel = (id: string, fallbackLabel: string) => {
     const messageKey = itemMessages[id];
-    return messageKey && (label === id || label === canonicalLabel) ? t(messageKey) : label;
+    return messageKey ? t(messageKey) : fallbackLabel;
   };
 
   return {
