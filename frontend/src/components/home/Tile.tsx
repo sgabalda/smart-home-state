@@ -10,7 +10,7 @@ type Props = {
   status?: Status | undefined;
   selected?: boolean;
   onSelect?: () => void;
-  onSettings?: () => void;
+  onSettings?: (() => void) | undefined;
   className?: string;
 };
 

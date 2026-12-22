@@ -93,7 +93,8 @@ object State {
       externalTemperature: Option[Double] = None,
       batteriesClosetTemperature: Option[Double] = None,
       electronicsTemperature: Option[Double] = None,
-      goalTemperature: Double = 20.0
+      goalTemperature: Double = 20.0,
+      online: Option[OfflineOnlineSignal] = None
   )
   case class Fans(
       fanBatteriesLatestCommandReceived: FanSignal.UserCommand =
@@ -118,7 +119,8 @@ object State {
       energyToday: Float = 0.0f,
       lastSyncing: Option[java.time.Instant] = None,
       temperature: Option[Double] = None,
-      goalTemperature: Double = 40.0
+      goalTemperature: Double = 40.0,
+      online: Option[OfflineOnlineSignal] = None
   )
 
   case class InfraredStove(

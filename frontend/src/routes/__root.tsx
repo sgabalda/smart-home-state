@@ -141,6 +141,7 @@ const navItems = [
   { to: "/energy", label: "Energy" },
   { to: "/water", label: "Water" },
   { to: "/loads", label: "Loads" },
+  { to: "/temperatures", label: "Temperatures" },
 ] as const;
 
 function RootComponent() {

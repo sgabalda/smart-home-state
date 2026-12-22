@@ -2,6 +2,9 @@ package calespiga.http
 
 import calespiga.HealthStatusManager
 import calespiga.config.HttpServerConfig
+import calespiga.model.FanSignal
+import calespiga.model.HeaterSignal
+import calespiga.model.OfflineOnlineSignal
 import calespiga.model.State
 import calespiga.shared.ApiContracts
 import calespiga.shared.ServerMessage
@@ -154,7 +157,20 @@ object Endpoints {
         state.battery.soc.fold(0.0)(_.toDouble)
       ),
       SystemStatus.Temperatures(
-        state.battery.temperature.fold(0.0)(_.toDouble)
+        state.battery.temperature.fold(0.0)(_.toDouble),
+        state.temperatures.externalTemperature.getOrElse(0.0),
+        state.temperatures.batteriesClosetTemperature.getOrElse(0.0),
+        state.temperatures.electronicsTemperature.getOrElse(0.0),
+        state.heater.temperature.getOrElse(0.0),
+        state.fans.fanBatteriesStatus == FanSignal.On,
+        state.fans.fanBatteriesLatestCommandSent
+          .contains(state.fans.fanBatteriesStatus),
+        state.fans.fanElectronicsStatus == FanSignal.On,
+        state.fans.fanElectronicsLatestCommandSent
+          .contains(state.fans.fanElectronicsStatus),
+        state.temperatures.online.contains(OfflineOnlineSignal.Offline),
+        state.heater.isHot == HeaterSignal.Hot,
+        state.heater.online.contains(OfflineOnlineSignal.Offline)
       )
     )
 

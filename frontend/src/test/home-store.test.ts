@@ -9,15 +9,15 @@ describe("shared home data", () => {
     const initial = createMockHomeSnapshot(0);
     const next = mergeHomeData(initial, {
       energy: { grid: { power: 825 } },
-      temps: [{ id: "indoor", value: 23.6 }],
+      temps: [{ id: "batteries-closet", value: 23.6 }],
       water: { pumps: [{ id: "irrigation", on: true }] },
       loads: [{ id: "car", power: 0, state: "off" }],
     });
 
     expect(next.energy.grid.power).toBe(825);
     expect(next.energy.grid.exported).toBe(5.8);
-    expect(next.temps.find((item) => item.id === "indoor")?.value).toBe(23.6);
-    expect(next.temps.find((item) => item.id === "outdoor")?.value).toBe(initial.temps[1]?.value);
+    expect(next.temps.find((item) => item.id === "batteries-closet")?.value).toBe(23.6);
+    expect(next.temps.find((item) => item.id === "outdoor")?.value).toBe(initial.temps[0]?.value);
     expect(next.water.pumps.find((item) => item.id === "well")?.on).toBe(true);
     expect(next.water.pumps.find((item) => item.id === "irrigation")?.on).toBe(true);
     expect(next.loads.find((item) => item.id === "car")?.state).toBe("off");
@@ -56,7 +56,20 @@ describe("shared home data", () => {
         batteryWatts: -100,
         batterySoc: 72,
       },
-      temperatures: { batteryCelsius: 24 },
+      temperatures: {
+        batteryCelsius: 24,
+        outdoorCelsius: 10,
+        batteriesClosetCelsius: 25,
+        electronicsClosetCelsius: 28,
+        waterHeaterCelsius: 51,
+        batteryFanOn: true,
+        batteryFanSynchronized: true,
+        electronicsFanOn: false,
+        electronicsFanSynchronized: false,
+        temperatureControllerOffline: false,
+        heaterHot: true,
+        heaterControllerOffline: false,
+      },
     };
     const updatedStatus = {
       energy: {
@@ -67,7 +80,21 @@ describe("shared home data", () => {
         batteryWatts: 250,
         batterySoc: 54,
       },
-      temperatures: { batteryCelsius: 38 },
+      temperatures: {
+        ...initialStatus.temperatures,
+        batteryCelsius: 38,
+        outdoorCelsius: 12,
+        batteriesClosetCelsius: 27,
+        electronicsClosetCelsius: 30,
+        waterHeaterCelsius: 42,
+        batteryFanOn: false,
+        batteryFanSynchronized: false,
+        electronicsFanOn: true,
+        electronicsFanSynchronized: true,
+        temperatureControllerOffline: true,
+        heaterHot: false,
+        heaterControllerOffline: true,
+      },
     };
 
     store.applyServerMessage(transformServerMessage({ type: "snapshot", data: initialStatus }));
@@ -85,6 +112,22 @@ describe("shared home data", () => {
       soc: initialStatus.energy.batterySoc,
       temp: initialStatus.temperatures.batteryCelsius,
     });
+    expect(store.getSnapshot().data.temps).toMatchObject([
+      { id: "outdoor", value: 10 },
+      {
+        id: "batteries-closet",
+        value: 25,
+        fan: { on: true, synchronized: true },
+        status: undefined,
+      },
+      {
+        id: "electronics-closet",
+        fan: { on: false, synchronized: false },
+        status: "syncing",
+      },
+      { id: "battery-temperature", value: 24 },
+      { id: "water-heater", value: 51, heaterState: "hot" },
+    ]);
 
     store.applyServerMessage(transformServerMessage({ type: "update", data: updatedStatus }));
     expect(store.getSnapshot().systemStatus).toEqual(updatedStatus);
@@ -101,6 +144,23 @@ describe("shared home data", () => {
       soc: updatedStatus.energy.batterySoc,
       temp: updatedStatus.temperatures.batteryCelsius,
     });
+    expect(store.getSnapshot().data.temps).toMatchObject([
+      { id: "outdoor", value: 12, status: "error" },
+      {
+        id: "batteries-closet",
+        value: 27,
+        fan: { on: false, synchronized: false },
+        status: "error",
+      },
+      {
+        id: "electronics-closet",
+        value: 30,
+        fan: { on: true, synchronized: true },
+        status: "error",
+      },
+      { id: "battery-temperature", value: 38 },
+      { id: "water-heater", value: 42, heaterState: "cold", status: "error" },
+    ]);
   });
 
   it("validates live server messages and mock patches", () => {
@@ -116,7 +176,20 @@ describe("shared home data", () => {
             batteryWatts: -100,
             batterySoc: 72,
           },
-          temperatures: { batteryCelsius: 24 },
+          temperatures: {
+            batteryCelsius: 24,
+            outdoorCelsius: 10,
+            batteriesClosetCelsius: 25,
+            electronicsClosetCelsius: 28,
+            waterHeaterCelsius: 51,
+            batteryFanOn: true,
+            batteryFanSynchronized: true,
+            electronicsFanOn: false,
+            electronicsFanSynchronized: false,
+            temperatureControllerOffline: false,
+            heaterHot: true,
+            heaterControllerOffline: false,
+          },
         },
       }).data.energy.solarWatts,
     ).toBe(1500);

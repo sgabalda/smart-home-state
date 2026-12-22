@@ -107,6 +107,29 @@ export const chartMeta: Record<
   heater: { title: "Water heater power", seed: 9, base: 700, amp: 900, unit: "W", min: 0 },
   stove: { title: "Infrared stove power", seed: 10, base: 400, amp: 800, unit: "W", min: 0 },
   pool: { title: "Pool pump power", seed: 11, base: 300, amp: 400, unit: "W", min: 0 },
+  outdoor: { title: "Outdoor temperature", seed: 12, base: 9, amp: 8, unit: "°C" },
+  "batteries-closet": {
+    title: "Batteries closet temperature",
+    seed: 13,
+    base: 25,
+    amp: 4,
+    unit: "°C",
+  },
+  "electronics-closet": {
+    title: "Electronics closet temperature",
+    seed: 14,
+    base: 30,
+    amp: 3,
+    unit: "°C",
+  },
+  "battery-temperature": {
+    title: "Battery temperature",
+    seed: 16,
+    base: 25,
+    amp: 3,
+    unit: "°C",
+  },
+  "water-heater": { title: "Water heater temperature", seed: 15, base: 50, amp: 8, unit: "°C" },
 };
 
 const loadSettings = (max: number): SettingField[] => [
@@ -124,6 +147,19 @@ const loadSettings = (max: number): SettingField[] => [
 ];
 
 export const settingsFor: Record<string, SettingField[]> = {
+  outdoor: [{ key: "target", label: "Temperature target", kind: "number", value: 20, unit: "°C" }],
+  "batteries-closet": [
+    { key: "target", label: "Temperature target", kind: "number", value: 25, unit: "°C" },
+  ],
+  "electronics-closet": [
+    { key: "target", label: "Temperature target", kind: "number", value: 30, unit: "°C" },
+  ],
+  "battery-temperature": [
+    { key: "target", label: "Temperature target", kind: "number", value: 25, unit: "°C" },
+  ],
+  "water-heater": [
+    { key: "target", label: "Temperature target", kind: "number", value: 40, unit: "°C" },
+  ],
   solar: [
     { key: "peak", label: "Peak power", kind: "number", value: 5400, unit: "Wp" },
     { key: "alerts", label: "Low production alerts", kind: "switch", value: true },

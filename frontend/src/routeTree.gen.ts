@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as EnergyRouteImport } from './routes/energy'
 import { Route as LoadsRouteImport } from './routes/loads'
+import { Route as TemperaturesRouteImport } from './routes/temperatures'
 import { Route as WaterRouteImport } from './routes/water'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +30,11 @@ const LoadsRoute = LoadsRouteImport.update({
   path: '/loads',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TemperaturesRoute = TemperaturesRouteImport.update({
+  id: '/temperatures',
+  path: '/temperatures',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WaterRoute = WaterRouteImport.update({
   id: '/water',
   path: '/water',
@@ -39,12 +45,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/energy': typeof EnergyRoute
   '/loads': typeof LoadsRoute
+  '/temperatures': typeof TemperaturesRoute
   '/water': typeof WaterRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/energy': typeof EnergyRoute
   '/loads': typeof LoadsRoute
+  '/temperatures': typeof TemperaturesRoute
   '/water': typeof WaterRoute
 }
 export interface FileRoutesById {
@@ -52,20 +60,22 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/energy': typeof EnergyRoute
   '/loads': typeof LoadsRoute
+  '/temperatures': typeof TemperaturesRoute
   '/water': typeof WaterRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/energy' | '/loads' | '/water'
+  fullPaths: '/' | '/energy' | '/loads' | '/temperatures' | '/water'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/energy' | '/loads' | '/water'
-  id: '__root__' | '/' | '/energy' | '/loads' | '/water'
+  to: '/' | '/energy' | '/loads' | '/temperatures' | '/water'
+  id: '__root__' | '/' | '/energy' | '/loads' | '/temperatures' | '/water'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   EnergyRoute: typeof EnergyRoute
   LoadsRoute: typeof LoadsRoute
+  TemperaturesRoute: typeof TemperaturesRoute
   WaterRoute: typeof WaterRoute
 }
 
@@ -92,6 +102,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoadsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/temperatures': {
+      id: '/temperatures'
+      path: '/temperatures'
+      fullPath: '/temperatures'
+      preLoaderRoute: typeof TemperaturesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/water': {
       id: '/water'
       path: '/water'
@@ -106,6 +123,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   EnergyRoute: EnergyRoute,
   LoadsRoute: LoadsRoute,
+  TemperaturesRoute: TemperaturesRoute,
   WaterRoute: WaterRoute,
 }
 export const routeTree = rootRouteImport
