@@ -6,20 +6,24 @@ import { PageHeader } from "@/components/home/PageHeader";
 import { SettingsDialog } from "@/components/home/SettingsDialog";
 import { Tile } from "@/components/home/Tile";
 import { fmtW, useLiveHome } from "@/lib/home-data";
+import { getMessage, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/loads")({
   head: () => ({
     meta: [
-      { title: "Automatic loads — Homeflow" },
+      { title: `${getMessage("en", "automaticLoads")} — ${getMessage("en", "appName")}` },
       {
         name: "description",
-        content: "Status, power and daily energy of every automatically managed load.",
+        content: getMessage("en", "loadsDescription"),
       },
-      { property: "og:title", content: "Automatic loads — Homeflow" },
+      {
+        property: "og:title",
+        content: `${getMessage("en", "automaticLoads")} — ${getMessage("en", "appName")}`,
+      },
       {
         property: "og:description",
-        content: "Status, power and daily energy of every automatically managed load.",
+        content: getMessage("en", "loadsDescription"),
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -39,6 +43,7 @@ const stateCls = {
 };
 
 function Loads() {
+  const { t, itemLabel } = useI18n();
   const { loads } = useLiveHome();
   const [sel, setSel] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -46,14 +51,14 @@ function Loads() {
 
   return (
     <>
-      <PageHeader title="Automatic loads" hint="Select a device to see its history and settings" />
+      <PageHeader title={t("automaticLoads")} hint={t("loadsHint")} />
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {loads.map((l) => {
           const Icon = icons[l.id] ?? Car;
           return (
             <Tile
               key={l.id}
-              label={l.label}
+              label={itemLabel(l.id, l.label)}
               status={l.status}
               selected={sel === l.id}
               onSelect={() => setSel((s) => (s === l.id ? null : l.id))}
@@ -73,15 +78,17 @@ function Loads() {
                     stateCls[l.state],
                   )}
                 >
-                  {l.state}
+                  {t(
+                    l.state === "on" ? "stateOn" : l.state === "off" ? "stateOff" : "stateDisabled",
+                  )}
                 </span>
               </div>
-              <div className="mt-3 font-display font-semibold">{l.label}</div>
+              <div className="mt-3 font-display font-semibold">{itemLabel(l.id, l.label)}</div>
               <div className="mt-1 font-mono text-2xl font-semibold tabular-nums">
                 {fmtW(l.power)}
               </div>
               <div className="font-mono text-xs text-muted-foreground">
-                Today {l.today.toFixed(1)} kWh
+                {t("todayEnergy", { value: l.today.toFixed(1) })}
               </div>
             </Tile>
           );
@@ -92,7 +99,12 @@ function Loads() {
           <HistoryChart key={sel} id={sel} />
         </div>
       )}
-      <SettingsDialog id={sel} title={selItem?.label ?? ""} open={open} onOpenChange={setOpen} />
+      <SettingsDialog
+        id={sel}
+        title={selItem ? itemLabel(selItem.id, selItem.label) : ""}
+        open={open}
+        onOpenChange={setOpen}
+      />
     </>
   );
 }

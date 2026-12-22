@@ -61,6 +61,12 @@ configured, the existing mock socket continues to provide sample updates.
 The current socket contract is server-to-client only; define typed client message
 variants when the first user-update operation is introduced.
 
+## Languages
+
+The dashboard supports English and Catalan. Use the `EN`/`CA` controls beside
+the connection status to switch languages. Keep frontend interface copy and
+localized app names in `src/lib/i18n.tsx`.
+
 ## Built with
 
 - TanStack Start

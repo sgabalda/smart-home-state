@@ -9,24 +9,30 @@ import {
   YAxis,
 } from "recharts";
 import { chartMeta, series, type Period } from "@/lib/home-data";
+import { useI18n, type MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-const periods: { id: Period; label: string }[] = [
-  { id: "24h", label: "24 h" },
-  { id: "7d", label: "7 days" },
-  { id: "30d", label: "30 days" },
+const periods: { id: Period; label: MessageKey }[] = [
+  { id: "24h", label: "period24Hours" },
+  { id: "7d", label: "period7Days" },
+  { id: "30d", label: "period30Days" },
 ];
 
 export function HistoryChart({ id }: { id: string }) {
+  const { t, language } = useI18n();
   const [period, setPeriod] = useState<Period>("24h");
   const m = chartMeta[id];
   if (!m) return null;
-  const data = series(m.seed, period, m.base, m.amp, m.min, m.max);
+  const data = series(m.seed, period, m.base, m.amp, m.min, m.max, language);
   return (
     <section className="rounded-xl border bg-card p-4 shadow-panel">
       <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-        <h2 className="truncate font-display text-lg font-semibold">{m.title}</h2>
-        <div role="group" aria-label="Period" className="flex rounded-lg border bg-muted p-0.5">
+        <h2 className="truncate font-display text-lg font-semibold">{t(m.title)}</h2>
+        <div
+          role="group"
+          aria-label={t("period")}
+          className="flex rounded-lg border bg-muted p-0.5"
+        >
           {periods.map((p) => (
             <button
               key={p.id}
@@ -40,7 +46,7 @@ export function HistoryChart({ id }: { id: string }) {
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {p.label}
+              {t(p.label)}
             </button>
           ))}
         </div>
@@ -76,7 +82,7 @@ export function HistoryChart({ id }: { id: string }) {
                 borderRadius: 8,
                 color: "var(--popover-foreground)",
               }}
-              formatter={(v: number) => [`${v} ${m.unit}`, m.title]}
+              formatter={(v: number) => [`${v} ${m.unit}`, t(m.title)]}
             />
             <Area
               type="monotone"

@@ -7,6 +7,7 @@ import type {
   Status,
   SystemStatus,
 } from "./home-types";
+import { getMessage } from "./i18n";
 
 type HomeState = {
   data: HomeData;
@@ -121,13 +122,13 @@ export function createHomeStore(initialData: HomeData) {
           temps: [
             {
               id: "outdoor",
-              label: "Outdoors",
+              label: getMessage("en", "itemOutdoor"),
               value: message.data.temperatures.outdoorCelsius,
               status: message.data.temperatures.temperatureControllerOffline ? "error" : undefined,
             },
             {
               id: "batteries-closet",
-              label: "Batteries closet",
+              label: getMessage("en", "itemBatteriesCloset"),
               value: message.data.temperatures.batteriesClosetCelsius,
               status: fanSyncStatus(
                 message.data.temperatures.temperatureControllerOffline,
@@ -140,7 +141,7 @@ export function createHomeStore(initialData: HomeData) {
             },
             {
               id: "electronics-closet",
-              label: "Electronics closet",
+              label: getMessage("en", "itemElectronicsCloset"),
               value: message.data.temperatures.electronicsClosetCelsius,
               status: fanSyncStatus(
                 message.data.temperatures.temperatureControllerOffline,
@@ -153,13 +154,13 @@ export function createHomeStore(initialData: HomeData) {
             },
             {
               id: "battery-temperature",
-              label: "Battery",
+              label: getMessage("en", "battery"),
               value: message.data.temperatures.batteryCelsius,
               status: undefined,
             },
             {
               id: "water-heater",
-              label: "Water heater",
+              label: getMessage("en", "itemWaterHeater"),
               value: message.data.temperatures.waterHeaterCelsius,
               status: message.data.temperatures.heaterControllerOffline ? "error" : undefined,
               heaterState: message.data.temperatures.heaterHot ? "hot" : "cold",

@@ -6,6 +6,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
@@ -21,24 +22,24 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ConnectionBadge } from "@/components/home/ConnectionBadge";
 import { HomeProvider } from "@/components/home/HomeProvider";
+import { I18nProvider, LanguageSelector, getMessage, useI18n, type MessageKey } from "@/lib/i18n";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
+  const { t } = useI18n();
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
-        </p>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">{t("notFoundTitle")}</h2>
+        <p className="mt-2 text-sm text-muted-foreground">{t("notFoundDescription")}</p>
         <div className="mt-6">
           <Link
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Go home
+            {t("goHome")}
           </Link>
         </div>
       </div>
@@ -47,6 +48,7 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
+  const { t } = useI18n();
   console.error(error);
   const router = useRouter();
   useEffect(() => {
@@ -57,11 +59,9 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+          {t("pageLoadError")}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{t("pageLoadErrorDescription")}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
@@ -70,13 +70,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try again
+            {t("tryAgain")}
           </button>
           <a
             href="/"
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            Go home
+            {t("goHome")}
           </a>
         </div>
       </div>
@@ -93,13 +93,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Homeflow" },
-      { name: "description", content: "Home automation dashboard for energy, water and loads" },
+      { title: getMessage("en", "appName") },
+      { name: "description", content: getMessage("en", "homeDescription") },
       { name: "author", content: "Sergi Gabaldà" },
-      { property: "og:title", content: "Homeflow" },
+      { property: "og:title", content: getMessage("en", "appName") },
       {
         property: "og:description",
-        content: "Home automation dashboard for energy, water and loads",
+        content: getMessage("en", "homeDescription"),
       },
       { property: "og:type", content: "website" },
     ],
@@ -124,12 +124,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="ca">
       <head>
         <HeadContent />
       </head>
       <body>
-        {children}
+        <I18nProvider>{children}</I18nProvider>
         <Scripts />
       </body>
     </html>
@@ -137,12 +137,20 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 const navItems = [
-  { to: "/", label: "Overview" },
-  { to: "/energy", label: "Energy" },
-  { to: "/water", label: "Water" },
-  { to: "/loads", label: "Loads" },
-  { to: "/temperatures", label: "Temperatures" },
+  { to: "/", label: "navOverview" },
+  { to: "/energy", label: "navEnergy" },
+  { to: "/water", label: "navWater" },
+  { to: "/loads", label: "navLoads" },
+  { to: "/temperatures", label: "navTemperatures" },
 ] as const;
+
+const routeMetadata = {
+  "/": ["navOverview", "overviewDescription"],
+  "/energy": ["navEnergy", "energyDescription"],
+  "/water": ["waterStorage", "waterDescription"],
+  "/loads": ["automaticLoads", "loadsDescription"],
+  "/temperatures": ["temperatures", "temperaturesDescription"],
+} as const satisfies Record<string, readonly [MessageKey, MessageKey]>;
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
@@ -150,72 +158,91 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <HomeProvider>
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <div className="min-h-screen">
-          <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur">
-            <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-6 px-4 py-3 sm:flex">
-              <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                <Link
-                  to="/"
-                  className="flex min-w-0 items-center gap-2 font-display text-lg font-bold"
-                >
-                  <Activity className="size-5 shrink-0 text-primary" />{" "}
-                  <span className="truncate">Homeflow</span>
-                </Link>
-                <ConnectionBadge />
-              </div>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-11 shrink-0 sm:hidden"
-                    aria-label="Open navigation menu"
-                    title="Navigation menu"
-                  >
-                    <Menu />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  className="w-48 sm:hidden"
-                  aria-label="Page navigation"
-                >
-                  {navItems.map((n) => (
-                    <DropdownMenuItem key={n.to} asChild>
-                      <Link
-                        to={n.to}
-                        activeOptions={{ exact: true }}
-                        className="min-h-11"
-                        activeProps={{ className: "bg-secondary text-foreground" }}
-                      >
-                        {n.label}
-                      </Link>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <nav aria-label="Page navigation" className="hidden gap-1 sm:flex">
-                {navItems.map((n) => (
-                  <Link
-                    key={n.to}
-                    to={n.to}
-                    activeOptions={{ exact: true }}
-                    className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground"
-                    activeProps={{ className: "bg-secondary text-foreground" }}
-                  >
-                    {n.label}
-                  </Link>
-                ))}
-              </nav>
-            </div>
-          </header>
-          <main className="mx-auto max-w-7xl px-4 py-8">
-            <Outlet />
-          </main>
-        </div>
+        <RootContent />
       </HomeProvider>
       <Toaster theme="dark" position="bottom-right" />
     </QueryClientProvider>
+  );
+}
+
+function RootContent() {
+  const { language, t } = useI18n();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const metadata =
+    routeMetadata[pathname as keyof typeof routeMetadata] ??
+    (["notFoundTitle", "notFoundDescription"] as const);
+  const [titleKey, descriptionKey] = metadata;
+
+  useEffect(() => {
+    const title = `${getMessage(language, titleKey)} — ${getMessage(language, "appName")}`;
+    const description = getMessage(language, descriptionKey);
+    document.title = title;
+    document.querySelector('meta[property="og:title"]')?.setAttribute("content", title);
+    document.querySelector('meta[name="description"]')?.setAttribute("content", description);
+    document.querySelector('meta[property="og:description"]')?.setAttribute("content", description);
+  }, [descriptionKey, language, titleKey]);
+
+  return (
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur">
+        <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-6 px-4 py-3 sm:flex">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <Link to="/" className="flex min-w-0 items-center gap-2 font-display text-lg font-bold">
+              <Activity className="size-5 shrink-0 text-primary" />{" "}
+              <span className="truncate">{t("appName")}</span>
+            </Link>
+            <ConnectionBadge />
+            <LanguageSelector />
+          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-11 shrink-0 sm:hidden"
+                aria-label={t("openNavigationMenu")}
+                title={t("navigationMenu")}
+              >
+                <Menu />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className="w-48 sm:hidden"
+              aria-label={t("pageNavigation")}
+            >
+              {navItems.map((n) => (
+                <DropdownMenuItem key={n.to} asChild>
+                  <Link
+                    to={n.to}
+                    activeOptions={{ exact: true }}
+                    className="min-h-11"
+                    activeProps={{ className: "bg-secondary text-foreground" }}
+                  >
+                    {t(n.label)}
+                  </Link>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <nav aria-label={t("pageNavigation")} className="hidden gap-1 sm:flex">
+            {navItems.map((n) => (
+              <Link
+                key={n.to}
+                to={n.to}
+                activeOptions={{ exact: true }}
+                className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground"
+                activeProps={{ className: "bg-secondary text-foreground" }}
+              >
+                {t(n.label)}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main className="mx-auto max-w-7xl px-4 py-8">
+        <Outlet />
+      </main>
+    </div>
   );
 }

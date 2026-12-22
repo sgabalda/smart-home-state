@@ -22,19 +22,23 @@ import {
   useLiveHome,
 } from "@/lib/home-data";
 import { cn } from "@/lib/utils";
+import { getMessage, useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Overview — Homeflow" },
+      { title: `${getMessage("en", "navOverview")} — ${getMessage("en", "appName")}` },
       {
         name: "description",
-        content: "Live overview of energy, temperatures, water and automatic loads.",
+        content: getMessage("en", "overviewDescription"),
       },
-      { property: "og:title", content: "Overview — Homeflow" },
+      {
+        property: "og:title",
+        content: `${getMessage("en", "navOverview")} — ${getMessage("en", "appName")}`,
+      },
       {
         property: "og:description",
-        content: "Live overview of energy, temperatures, water and automatic loads.",
+        content: getMessage("en", "overviewDescription"),
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -57,13 +61,14 @@ function Section({
   to?: "/energy" | "/water" | "/loads" | "/temperatures";
   children: React.ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <section className="rounded-2xl border bg-surface p-5">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="font-display text-lg font-semibold">{title}</h2>
         {to && (
           <Link to={to} className="text-xs font-medium text-primary hover:underline">
-            Details →
+            {t("details")}
           </Link>
         )}
       </div>
@@ -73,6 +78,7 @@ function Section({
 }
 
 function Overview() {
+  const { t, itemLabel, locale } = useI18n();
   const d = useLiveHome();
   const e = d.energy;
   const solar = e.solar.power;
@@ -85,27 +91,31 @@ function Overview() {
 
   return (
     <>
-      <PageHeader title="Overview" hint="Live readings from around the house" />
+      <PageHeader title={t("navOverview")} hint={t("overviewHint")} />
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <Section title="Energy flow" to="/energy">
+          <Section title={t("energyFlow")} to="/energy">
             <EnergyFlow
               nodes={[
                 {
                   id: "solar",
-                  label: "Solar",
+                  label: t("solar"),
                   icon: Sun,
                   tone: "solar",
                   col: 2,
                   row: 1,
                   flow: solar,
                   value: fmtW(solar),
-                  details: <>Discarded {fmtW(e.solar.discarded)}</>,
+                  details: (
+                    <>
+                      {t("discarded")} {fmtW(e.solar.discarded)}
+                    </>
+                  ),
                   status: e.solar.status,
                 },
                 {
                   id: "grid",
-                  label: "Grid",
+                  label: t("grid"),
                   icon: UtilityPole,
                   tone: "grid",
                   col: 1,
@@ -115,17 +125,17 @@ function Overview() {
                   flowLabel: (
                     <span className={e.grid.power < 0 ? "text-primary" : "text-grid"}>
                       {e.grid.power < 0
-                        ? "Exporting"
+                        ? t("exporting")
                         : e.grid.power > 0
-                          ? "Consuming"
-                          : "No grid flow"}
+                          ? t("consuming")
+                          : t("noGridFlow")}
                     </span>
                   ),
                   flowTone: e.grid.power < 0 ? "home" : "grid",
                 },
                 {
                   id: "battery",
-                  label: "Battery",
+                  label: t("battery"),
                   icon: BatteryCharging,
                   tone: batteryColor,
                   col: 3,
@@ -136,7 +146,8 @@ function Overview() {
                   details: (
                     <>
                       <div className={energyToneText[batteryColor]}>
-                        {e.battery.soc}% SoC · {e.battery.power > 0 ? "Charging" : "Discharging"}
+                        {e.battery.soc}% SoC ·{" "}
+                        {e.battery.power > 0 ? t("charging") : t("discharging")}
                       </div>
                       <div>{e.battery.temp.toFixed(1)}°C</div>
                     </>
@@ -146,7 +157,7 @@ function Overview() {
               ]}
               home={{
                 id: "home",
-                label: "Home",
+                label: t("home"),
                 icon: Home,
                 tone: "home",
                 value: fmtW(e.home.power),
@@ -155,23 +166,23 @@ function Overview() {
             />
           </Section>
         </div>
-        <Section title="Temperatures" to="/temperatures">
+        <Section title={t("temperatures")} to="/temperatures">
           <div className="grid gap-3">
-            {d.temps.map((t) => (
-              <Tile key={t.id} label={t.label} status={t.status}>
-                <TemperatureReading temperature={t} compact />
+            {d.temps.map((temp) => (
+              <Tile key={temp.id} label={itemLabel(temp.id, temp.label)} status={temp.status}>
+                <TemperatureReading temperature={temp} compact />
               </Tile>
             ))}
           </div>
         </Section>
-        <Section title="Water storage" to="/water">
+        <Section title={t("waterStorage")} to="/water">
           <div className="flex gap-5">
             <TankGauge pct={waterPct} className="h-44 w-24 shrink-0" />
             <div className="flex min-w-0 flex-col justify-between">
               <div>
                 <div className="font-mono text-4xl font-semibold tabular-nums">{waterPct}%</div>
                 <div className="font-mono text-sm text-muted-foreground">
-                  {Math.round(stored).toLocaleString("en")} / {cap.toLocaleString("en")} L
+                  {Math.round(stored).toLocaleString(locale)} / {cap.toLocaleString(locale)} L
                 </div>
               </div>
               <ul className="space-y-1.5">
@@ -183,21 +194,22 @@ function Overview() {
                         p.on ? "bg-water shadow-glow animate-pulse" : "bg-muted-foreground/40",
                       )}
                     />
-                    {p.label} <span className="text-muted-foreground">{p.on ? "on" : "off"}</span>
+                    {itemLabel(p.id, p.label)}{" "}
+                    <span className="text-muted-foreground">{p.on ? t("on") : t("off")}</span>
                   </li>
                 ))}
               </ul>
-              {!anyPump && <p className="text-xs text-muted-foreground">All pumps idle</p>}
+              {!anyPump && <p className="text-xs text-muted-foreground">{t("allPumpsIdle")}</p>}
             </div>
           </div>
         </Section>
         <div className="lg:col-span-2">
-          <Section title="Automatic loads" to="/loads">
+          <Section title={t("automaticLoads")} to="/loads">
             <div className="grid gap-3 sm:grid-cols-3">
               {enabled.map((l) => {
                 const Icon = loadIcons[l.id] ?? Car;
                 return (
-                  <Tile key={l.id} label={l.label} status={l.status}>
+                  <Tile key={l.id} label={itemLabel(l.id, l.label)} status={l.status}>
                     <div className="flex items-center gap-2">
                       <Icon
                         className={cn(
@@ -205,7 +217,9 @@ function Overview() {
                           l.state === "on" ? "text-primary" : "text-muted-foreground",
                         )}
                       />
-                      <span className="truncate text-sm font-medium">{l.label}</span>
+                      <span className="truncate text-sm font-medium">
+                        {itemLabel(l.id, l.label)}
+                      </span>
                     </div>
                     <div className="mt-2 flex items-baseline justify-between pr-4">
                       <span className="font-mono text-xl font-semibold tabular-nums">
@@ -217,7 +231,13 @@ function Overview() {
                           l.state === "on" ? "text-primary" : "text-muted-foreground",
                         )}
                       >
-                        {l.state}
+                        {t(
+                          l.state === "on"
+                            ? "stateOn"
+                            : l.state === "off"
+                              ? "stateOff"
+                              : "stateDisabled",
+                        )}
                       </span>
                     </div>
                   </Tile>

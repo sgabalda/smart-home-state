@@ -12,19 +12,23 @@ import {
   fmtW,
   useLiveHome,
 } from "@/lib/home-data";
+import { getMessage, useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/energy")({
   head: () => ({
     meta: [
-      { title: "Energy — Homeflow" },
+      { title: `${getMessage("en", "navEnergy")} — ${getMessage("en", "appName")}` },
       {
         name: "description",
-        content: "Detailed energy flow between solar, grid, battery and home.",
+        content: getMessage("en", "energyDescription"),
       },
-      { property: "og:title", content: "Energy — Homeflow" },
+      {
+        property: "og:title",
+        content: `${getMessage("en", "navEnergy")} — ${getMessage("en", "appName")}`,
+      },
       {
         property: "og:description",
-        content: "Detailed energy flow between solar, grid, battery and home.",
+        content: getMessage("en", "energyDescription"),
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -33,23 +37,25 @@ export const Route = createFileRoute("/energy")({
   component: Energy,
 });
 
-const labels: Record<string, string> = {
-  solar: "Solar",
-  grid: "Grid",
-  battery: "Battery",
-  home: "Home",
-};
+const labels = {
+  solar: "solar",
+  grid: "grid",
+  battery: "battery",
+  home: "home",
+} as const;
 
 function Energy() {
+  const { t } = useI18n();
   const { energy: e } = useLiveHome();
   const batteryColor = batteryTone(e.battery.power, e.battery.soc);
   const [sel, setSel] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const kwh = (v: number) => `${v.toFixed(1)} kWh`;
+  const selectedLabel = sel ? labels[sel as keyof typeof labels] : undefined;
 
   return (
     <>
-      <PageHeader title="Energy" hint="Select an item to see its history and settings" />
+      <PageHeader title={t("navEnergy")} hint={t("energyHint")} />
       <div className="rounded-2xl border bg-surface p-5">
         <EnergyFlow
           selected={sel}
@@ -58,7 +64,7 @@ function Energy() {
           nodes={[
             {
               id: "solar",
-              label: labels["solar"]!,
+              label: t("solar"),
               icon: Sun,
               tone: "solar",
               col: 2,
@@ -68,15 +74,19 @@ function Energy() {
               showFlowCaption: false,
               details: (
                 <>
-                  <div>Discarded {fmtW(e.solar.discarded)}</div>
-                  <div>Today {kwh(e.solar.today)}</div>
+                  <div>
+                    {t("discarded")} {fmtW(e.solar.discarded)}
+                  </div>
+                  <div>
+                    {t("today")} {kwh(e.solar.today)}
+                  </div>
                 </>
               ),
               status: e.solar.status,
             },
             {
               id: "grid",
-              label: labels["grid"]!,
+              label: t("grid"),
               icon: UtilityPole,
               tone: "grid",
               col: 1,
@@ -85,20 +95,28 @@ function Energy() {
               value: fmtW(e.grid.power),
               flowLabel: (
                 <span className={e.grid.power < 0 ? "text-primary" : "text-grid"}>
-                  {e.grid.power < 0 ? "Exporting" : e.grid.power > 0 ? "Consuming" : "No grid flow"}
+                  {e.grid.power < 0
+                    ? t("exporting")
+                    : e.grid.power > 0
+                      ? t("consuming")
+                      : t("noGridFlow")}
                 </span>
               ),
               flowTone: e.grid.power < 0 ? "home" : "grid",
               details: (
                 <>
-                  <div>↓ Import {kwh(e.grid.imported)}</div>
-                  <div>↑ Export {kwh(e.grid.exported)}</div>
+                  <div>
+                    ↓ {t("import")} {kwh(e.grid.imported)}
+                  </div>
+                  <div>
+                    ↑ {t("export")} {kwh(e.grid.exported)}
+                  </div>
                 </>
               ),
             },
             {
               id: "battery",
-              label: labels["battery"]!,
+              label: t("battery"),
               icon: BatteryCharging,
               tone: batteryColor,
               col: 3,
@@ -110,11 +128,15 @@ function Energy() {
               details: (
                 <>
                   <div className={energyToneText[batteryColor]}>
-                    {e.battery.soc}% SoC · {e.battery.power > 0 ? "Charging" : "Discharging"}
+                    {e.battery.soc}% SoC · {e.battery.power > 0 ? t("charging") : t("discharging")}
                   </div>
                   <div>{e.battery.temp.toFixed(1)}°C</div>
-                  <div>↓ Charged {kwh(e.battery.charged)}</div>
-                  <div>↑ Discharged {kwh(e.battery.discharged)}</div>
+                  <div>
+                    ↓ {t("charged")} {kwh(e.battery.charged)}
+                  </div>
+                  <div>
+                    ↑ {t("discharged")} {kwh(e.battery.discharged)}
+                  </div>
                 </>
               ),
               status: batteryTemperatureStatus(e.battery.temp),
@@ -122,11 +144,15 @@ function Energy() {
           ]}
           home={{
             id: "home",
-            label: labels["home"]!,
+            label: t("home"),
             icon: Home,
             tone: "home",
             value: fmtW(e.home.power),
-            details: <>Today {kwh(e.home.today)}</>,
+            details: (
+              <>
+                {t("today")} {kwh(e.home.today)}
+              </>
+            ),
             status: e.home.status,
           }}
         />
@@ -138,7 +164,7 @@ function Energy() {
       )}
       <SettingsDialog
         id={sel}
-        title={sel ? (labels[sel] ?? "") : ""}
+        title={selectedLabel ? t(selectedLabel) : ""}
         open={open}
         onOpenChange={setOpen}
       />
