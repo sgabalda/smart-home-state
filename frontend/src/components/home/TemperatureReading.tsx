@@ -10,12 +10,14 @@ export function TemperatureReading({
   temperature: HomeData["temps"][number];
   compact?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, itemLabel } = useI18n();
   return (
     <div className={cn("flex gap-3", compact ? "items-center justify-between" : "flex-col")}>
       <div className="flex min-w-0 items-center gap-2">
         <Thermometer className="size-4 shrink-0 text-solar" />
-        <span className="truncate text-sm text-muted-foreground">{temperature.label}</span>
+        <span className="truncate text-sm text-muted-foreground">
+          {itemLabel(temperature.id, temperature.label)}
+        </span>
       </div>
       {temperature.fan ? (
         <div className="flex items-center gap-1.5">
