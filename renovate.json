@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["npm"],
+  "schedule": ["before 7am on monday"],
+  "minimumReleaseAge": "3 days",
+  "automergeStrategy": "squash",
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    },
+    {
+      "description": "0.x releases can break on a minor bump",
+      "matchCurrentVersion": "/^[~^]?0\\./",
+      "matchUpdateTypes": ["minor"],
+      "automerge": false
+    },
+    {
+      "description": "Tightly coupled build stack: review by hand",
+      "matchPackageNames": [
+        "@lovable.dev/**",
+        "@tanstack/**",
+        "nitro",
+        "vite",
+        "rolldown"
+      ],
+      "automerge": false
+    }
+  ]
+}

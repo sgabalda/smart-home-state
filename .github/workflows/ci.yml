@@ -32,6 +32,8 @@ jobs:
               - 'backend/Dockerfile'
               - 'frontend/Dockerfile'
               - 'frontend/nginx.conf'
+              - 'frontend/package.json'
+              - 'frontend/package-lock.json'
               - '.dockerignore'
 
   test:
@@ -85,6 +87,8 @@ jobs:
           npm ci --prefix frontend
           npm --prefix frontend run sync-types
           npm --prefix frontend run typecheck
+          npm --prefix frontend test
+          npm --prefix frontend run build
 
   firmware:
     name: Compile Arduino Uno, Nano, and ESP32 firmware
