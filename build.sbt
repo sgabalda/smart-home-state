@@ -88,7 +88,8 @@ lazy val root = (project in file("."))
 
       IO.append(
         generatedTypes,
-        "\nexport type SystemStatus = components[\"schemas\"][\"SystemStatus\"];\n" +
+        "\nexport type BatteriesClosetFanMode = \"off\" | \"on\" | \"automatic\";\n" +
+          "export type SystemStatus = components[\"schemas\"][\"SystemStatus\"];\n" +
           "export type ServerMessage =\n" +
           "  | { type: \"snapshot\"; data: SystemStatus }\n" +
           "  | { type: \"update\"; data: SystemStatus };\n"
