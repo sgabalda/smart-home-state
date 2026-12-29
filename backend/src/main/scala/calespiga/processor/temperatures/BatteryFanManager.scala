@@ -3,6 +3,7 @@ package calespiga.processor.temperatures
 import calespiga.config.BatteryFanConfig
 import calespiga.model.Action
 import calespiga.model.Event
+import calespiga.model.Event.Temperature.BatteriesClosetSettingsChanged
 import calespiga.model.Event.Temperature.BatteryClosetTemperatureMeasured
 import calespiga.model.Event.Temperature.ExternalTemperatureMeasured
 import calespiga.model.Event.Temperature.Fans.BatteryFanCommand
@@ -93,6 +94,19 @@ private object BatteryFanManager {
           val commandToSet: FanSignal.ControllerState =
             commands.commandToSend(command, state)
           processIfSentCommandChangedBattery(state, commandToSet, command)
+
+        case BatteriesClosetSettingsChanged(_, command) =>
+          val commandToSet: FanSignal.ControllerState =
+            commands.commandToSend(command, state)
+          val (newState, actions) =
+            processIfSentCommandChangedBattery(state, commandToSet, command)
+          (
+            newState,
+            actions + Action.SetUIItemValue(
+              config.batteryFanCommandItem,
+              FanSignal.userCommandToString(command)
+            )
+          )
 
         case BatteryClosetTemperatureMeasured(_) | GoalTemperatureChanged(_) |
             ExternalTemperatureMeasured(_) =>

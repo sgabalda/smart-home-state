@@ -67,7 +67,7 @@ class BatteryFanManagerSuite extends FunSuite {
     val state = State()
       .modify(_.fans.fanBatteriesLatestCommandReceived)
       .setTo(FanSignal.SetAutomatic)
-      .modify(_.temperatures.goalTemperature)
+      .modify(_.temperatures.goalBatteriesClosetTemperature)
       .setTo(20.0)
       .modify(_.temperatures.batteriesClosetTemperature)
       .setTo(Some(22.0))
@@ -88,7 +88,7 @@ class BatteryFanManagerSuite extends FunSuite {
     val state = State()
       .modify(_.fans.fanBatteriesLatestCommandReceived)
       .setTo(FanSignal.SetAutomatic)
-      .modify(_.temperatures.goalTemperature)
+      .modify(_.temperatures.goalBatteriesClosetTemperature)
       .setTo(24.0)
       .modify(_.temperatures.batteriesClosetTemperature)
       .setTo(Some(22.0))
@@ -109,7 +109,7 @@ class BatteryFanManagerSuite extends FunSuite {
     val state = State()
       .modify(_.fans.fanBatteriesLatestCommandReceived)
       .setTo(FanSignal.SetAutomatic)
-      .modify(_.temperatures.goalTemperature)
+      .modify(_.temperatures.goalBatteriesClosetTemperature)
       .setTo(20.0)
       .modify(_.temperatures.batteriesClosetTemperature)
       .setTo(Some(25.0))
@@ -130,7 +130,7 @@ class BatteryFanManagerSuite extends FunSuite {
     val state = State()
       .modify(_.fans.fanBatteriesLatestCommandReceived)
       .setTo(FanSignal.SetAutomatic)
-      .modify(_.temperatures.goalTemperature)
+      .modify(_.temperatures.goalBatteriesClosetTemperature)
       .setTo(26.0)
       .modify(_.temperatures.batteriesClosetTemperature)
       .setTo(Some(22.0))
@@ -149,7 +149,7 @@ class BatteryFanManagerSuite extends FunSuite {
     val state = State()
       .modify(_.fans.fanBatteriesLatestCommandReceived)
       .setTo(FanSignal.SetAutomatic)
-      .modify(_.temperatures.goalTemperature)
+      .modify(_.temperatures.goalBatteriesClosetTemperature)
       .setTo(20.0)
       .modify(_.temperatures.batteriesClosetTemperature)
       .setTo(None)
@@ -168,7 +168,7 @@ class BatteryFanManagerSuite extends FunSuite {
     val state = State()
       .modify(_.fans.fanBatteriesLatestCommandReceived)
       .setTo(FanSignal.SetAutomatic)
-      .modify(_.temperatures.goalTemperature)
+      .modify(_.temperatures.goalBatteriesClosetTemperature)
       .setTo(20.0)
       .modify(_.temperatures.batteriesClosetTemperature)
       .setTo(Some(22.0))
@@ -278,7 +278,7 @@ class BatteryFanManagerSuite extends FunSuite {
     val state = State()
       .modify(_.fans.fanBatteriesLatestCommandReceived)
       .setTo(FanSignal.TurnOff)
-      .modify(_.temperatures.goalTemperature)
+      .modify(_.temperatures.goalBatteriesClosetTemperature)
       .setTo(20.0)
       .modify(_.temperatures.batteriesClosetTemperature)
       .setTo(Some(22.0))
@@ -304,7 +304,7 @@ class BatteryFanManagerSuite extends FunSuite {
     val state = State()
       .modify(_.fans.fanBatteriesLatestCommandReceived)
       .setTo(FanSignal.TurnOff)
-      .modify(_.temperatures.goalTemperature)
+      .modify(_.temperatures.goalBatteriesClosetTemperature)
       .setTo(20.0)
       .modify(_.temperatures.batteriesClosetTemperature)
       .setTo(Some(25.0))
@@ -330,7 +330,7 @@ class BatteryFanManagerSuite extends FunSuite {
     val state = State()
       .modify(_.fans.fanBatteriesLatestCommandReceived)
       .setTo(FanSignal.TurnOn)
-      .modify(_.temperatures.goalTemperature)
+      .modify(_.temperatures.goalBatteriesClosetTemperature)
       .setTo(24.0)
       .modify(_.temperatures.batteriesClosetTemperature)
       .setTo(Some(22.0))
@@ -356,7 +356,7 @@ class BatteryFanManagerSuite extends FunSuite {
     val state = State()
       .modify(_.fans.fanBatteriesLatestCommandReceived)
       .setTo(FanSignal.TurnOn)
-      .modify(_.temperatures.goalTemperature)
+      .modify(_.temperatures.goalBatteriesClosetTemperature)
       .setTo(26.0)
       .modify(_.temperatures.batteriesClosetTemperature)
       .setTo(Some(22.0))
@@ -398,7 +398,7 @@ class BatteryFanManagerSuite extends FunSuite {
     val state = State()
       .modify(_.fans.fanBatteriesLatestCommandReceived)
       .setTo(FanSignal.SetAutomatic)
-      .modify(_.temperatures.goalTemperature)
+      .modify(_.temperatures.goalBatteriesClosetTemperature)
       .setTo(20.0)
       .modify(_.temperatures.batteriesClosetTemperature)
       .setTo(Some(22.0))
@@ -424,7 +424,7 @@ class BatteryFanManagerSuite extends FunSuite {
     val state = State()
       .modify(_.fans.fanBatteriesLatestCommandReceived)
       .setTo(FanSignal.SetAutomatic)
-      .modify(_.temperatures.goalTemperature)
+      .modify(_.temperatures.goalBatteriesClosetTemperature)
       .setTo(20.0)
       .modify(_.temperatures.batteriesClosetTemperature)
       .setTo(Some(25.0))
@@ -464,7 +464,7 @@ class BatteryFanManagerSuite extends FunSuite {
     val state = State()
       .modify(_.fans.fanBatteriesLatestCommandReceived)
       .setTo(FanSignal.SetAutomatic)
-      .modify(_.temperatures.goalTemperature)
+      .modify(_.temperatures.goalBatteriesClosetTemperature)
       .setTo(20.0)
       .modify(_.temperatures.batteriesClosetTemperature)
       .setTo(Some(25.0))
@@ -489,7 +489,7 @@ class BatteryFanManagerSuite extends FunSuite {
     val state = State()
       .modify(_.fans.fanBatteriesLatestCommandReceived)
       .setTo(FanSignal.TurnOn)
-      .modify(_.temperatures.goalTemperature)
+      .modify(_.temperatures.goalBatteriesClosetTemperature)
       .setTo(20.0)
       .modify(_.temperatures.externalTemperature)
       .setTo(Some(24.0))
@@ -506,7 +506,7 @@ class BatteryFanManagerSuite extends FunSuite {
     val state = State()
       .modify(_.fans.fanBatteriesLatestCommandReceived)
       .setTo(FanSignal.SetAutomatic)
-      .modify(_.temperatures.goalTemperature)
+      .modify(_.temperatures.goalBatteriesClosetTemperature)
       .setTo(20.0)
       .modify(_.temperatures.batteriesClosetTemperature)
       .setTo(Some(22.0))
@@ -522,6 +522,30 @@ class BatteryFanManagerSuite extends FunSuite {
     assertEquals(
       getMqttCommand(actions, dummyConfig.batteryFanMqttTopic),
       Some(FanSignal.controllerStateToCommand(FanSignal.Off))
+    )
+  }
+
+  test("BatteriesClosetSettingsChanged updates mode and sends fan command") {
+    val event =
+      calespiga.model.Event.Temperature.BatteriesClosetSettingsChanged(
+        22.0,
+        FanSignal.TurnOn
+      )
+    val (newState, actions) =
+      manager.process(State(), event, java.time.Instant.now())
+
+    assertEquals(
+      newState.fans.fanBatteriesLatestCommandReceived,
+      FanSignal.TurnOn
+    )
+    assertEquals(
+      getMqttCommand(actions, dummyConfig.batteryFanMqttTopic),
+      Some(FanSignal.controllerStateToCommand(FanSignal.On))
+    )
+    assert(
+      actions.contains(
+        Action.SetUIItemValue(dummyConfig.batteryFanCommandItem, "on")
+      )
     )
   }
 

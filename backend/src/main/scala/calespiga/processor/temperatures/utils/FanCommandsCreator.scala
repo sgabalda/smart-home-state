@@ -48,7 +48,7 @@ object FanCommandsCreator {
       case TurnOn       => FanSignal.On
       case SetAutomatic =>
         automaticCommand(
-          state.temperatures.goalTemperature,
+          state.temperatures.goalBatteriesClosetTemperature,
           temperatureExtractor(state),
           state.temperatures.externalTemperature
         )

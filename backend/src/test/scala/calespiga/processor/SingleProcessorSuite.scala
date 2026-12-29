@@ -18,7 +18,8 @@ class SingleProcessorSuite extends FunSuite {
         eventData: Event.EventData,
         timestamp: Instant
     ): (State, Set[Action]) = {
-      val newState = state.modify(_.temperatures.goalTemperature).setTo(42.0)
+      val newState =
+        state.modify(_.temperatures.goalBatteriesClosetTemperature).setTo(42.0)
       // just to mutate something
       (newState, Set(action))
     }
@@ -56,7 +57,7 @@ class SingleProcessorSuite extends FunSuite {
       finalState.heater.status,
       Some(calespiga.model.HeaterSignal.Power500)
     )
-    assertEquals(finalState.temperatures.goalTemperature, 42.0)
+    assertEquals(finalState.temperatures.goalBatteriesClosetTemperature, 42.0)
     // Check that both actions are present
     assertEquals(actions, Set[Action](action1, action2))
   }

@@ -35,7 +35,7 @@ class StatePersistenceSuite extends CatsEffectSuite {
     temperatures = State.Temperatures(
       externalTemperature = Some(20.0),
       electronicsTemperature = Some(40.0),
-      goalTemperature = 20.0
+      goalBatteriesClosetTemperature = 20.0
     )
   )
   private val someStateJson = someState.asJson.noSpaces

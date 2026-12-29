@@ -21,7 +21,9 @@ class EffectfulProcessorSuite extends CatsEffectSuite {
         timestamp: Instant
     ): IO[(State, Set[Action])] = {
       val newState =
-        state.modify(_.temperatures.goalTemperature).setTo(fieldValue)
+        state
+          .modify(_.temperatures.goalBatteriesClosetTemperature)
+          .setTo(fieldValue)
 
       IO.pure((newState, Set(action)))
     }
@@ -59,7 +61,10 @@ class EffectfulProcessorSuite extends CatsEffectSuite {
           finalState.heater.status,
           Some(calespiga.model.HeaterSignal.Power500)
         )
-        assertEquals(finalState.temperatures.goalTemperature, 42.0)
+        assertEquals(
+          finalState.temperatures.goalBatteriesClosetTemperature,
+          42.0
+        )
         // Check that both actions are present
         assertEquals(actions, Set[Action](action1, action2))
     }

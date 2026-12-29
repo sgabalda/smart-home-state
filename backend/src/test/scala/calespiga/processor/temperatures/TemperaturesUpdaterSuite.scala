@@ -17,7 +17,8 @@ class TemperaturesUpdaterSuite extends FunSuite {
 
   test("SystemStartup emits action to set goal temperature if present") {
     val temp = 21.5
-    val state = State().modify(_.temperatures.goalTemperature).setTo(temp)
+    val state =
+      State().modify(_.temperatures.goalBatteriesClosetTemperature).setTo(temp)
     val event = Event.System.StartupEvent
     val (newState, actions) = updater.process(state, event, now)
     assertEquals(newState, state)
@@ -37,7 +38,7 @@ class TemperaturesUpdaterSuite extends FunSuite {
     val state = State()
     val event = Event.Temperature.GoalTemperatureChanged(temp)
     val (newState, actions) = updater.process(state, event, now)
-    assertEquals(newState.temperatures.goalTemperature, temp)
+    assertEquals(newState.temperatures.goalBatteriesClosetTemperature, temp)
     assertEquals(actions, Set.empty)
   }
 
@@ -139,5 +140,30 @@ class TemperaturesUpdaterSuite extends FunSuite {
     val (newState, actions) = updater.process(state, event, now)
     assertEquals(newState, state)
     assertEquals(actions, Set.empty)
+  }
+
+  test(
+    "BatteriesClosetSettingsChanged updates and publishes the goal temperature"
+  ) {
+    val goalTemperature = 23.5
+    val event = Event.Temperature.BatteriesClosetSettingsChanged(
+      goalTemperature,
+      calespiga.model.FanSignal.TurnOn
+    )
+    val (newState, actions) = updater.process(State(), event, now)
+
+    assertEquals(
+      newState.temperatures.goalBatteriesClosetTemperature,
+      goalTemperature
+    )
+    assertEquals(
+      actions,
+      Set[Action](
+        Action.SetUIItemValue(
+          dummyConfig.goalTemperatureItem,
+          goalTemperature.toString
+        )
+      )
+    )
   }
 }

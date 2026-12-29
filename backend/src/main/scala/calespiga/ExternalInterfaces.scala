@@ -41,7 +41,6 @@ trait ExternalInterfaces {
   def statePersistence(
       config: StatePersistenceConfig,
       errorManager: ErrorManager,
-      currentStateRef: Ref[IO, Option[State]],
       healthCheck: HealthStatusManager.HealthComponentManager
   ): ResourceIO[StatePersistence]
 }
@@ -77,8 +76,10 @@ object DefaultExternalInterfaces extends ExternalInterfaces {
   override def statePersistence(
       config: StatePersistenceConfig,
       errorManager: ErrorManager,
-      currentStateRef: Ref[IO, Option[State]],
       healthCheck: HealthStatusManager.HealthComponentManager
   ): ResourceIO[StatePersistence] =
-    StatePersistence(config, errorManager, currentStateRef, healthCheck)
+    Ref[IO]
+      .of[Option[State]](None)
+      .toResource
+      .flatMap(StatePersistence(config, errorManager, _, healthCheck))
 }

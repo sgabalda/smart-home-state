@@ -1,8 +1,11 @@
 package calespiga
 
+import calespiga.model.Action
 import calespiga.model.State
+import calespiga.model.StateRevision
 import cats.effect.IO
 import cats.effect.kernel.Outcome
+import com.softwaremill.quicklens.*
 import fs2.Stream
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
@@ -15,21 +18,65 @@ object AppRuntime {
       Stream
         .eval(resources.statePersistence.loadState.flatMap {
           case Left(value) =>
-            resources.errorManager.manageError(value).as(State())
-          case Right(value) => IO.pure(value)
+            resources.errorManager.manageError(value) *>
+              StateRevision.default
+          case Right(value) =>
+            StateRevision
+              .initial(value)
+              .flatMap(stateRev => {
+                resources.consolidatedState.set(Some(stateRev)).as(stateRev)
+              })
         })
         .flatMap { initialState =>
           resources.inputStream
             .evalMapAccumulate(initialState) { case (current, event) =>
-              resources.processor.process(current, event)
+              event.revisionMetadata match {
+                case None =>
+                  resources.processor.process(current.state, event).map {
+                    case (nextState, actions) =>
+                      (current.modify(_.state).setTo(nextState), actions)
+                  }
+                case Some(revMetadata) =>
+                  logger.info(
+                    "Received a revision event, cheking if revisions match"
+                  ) *> (revMetadata.checkWithRevision(current.revision) match {
+                    case None =>
+                      // the check failed, can not apply the event
+                      logger.info(
+                        "Revision checking failed, not applying event"
+                      ) *>
+                        revMetadata.signalConfirmation
+                          .complete(false)
+                          .as((current, Set.empty[Action]))
+                    case Some(nextRev) =>
+                      // the check succeeded, update the revision and apply the event
+                      logger.info(
+                        "Revision checking succeeded, applying event and updating revision"
+                      ) *>
+                        revMetadata.signalConfirmation.complete(true) *>
+                        resources.processor.process(current.state, event).map {
+                          case (nextState, actions) =>
+                            (
+                              current
+                                .modify(_.state)
+                                .setTo(nextState)
+                                .modify(_.revision)
+                                .setTo(nextRev),
+                              actions
+                            )
+                        }
+                  })
+              }
+
             }
-            .evalMap { (state, actions) =>
-              resources.statePersistence
-                .saveState(state) *> resources.executor
-                .execute(actions)
-                .flatMap { errors =>
-                  resources.errorManager.manageErrors(errors)
-                }
+            .evalMap { (stateRev, actions) =>
+              resources.consolidatedState.set(Some(stateRev)) *>
+                resources.statePersistence
+                  .saveState(stateRev.state) *> resources.executor
+                  .execute(actions)
+                  .flatMap { errors =>
+                    resources.errorManager.manageErrors(errors)
+                  }
             }
         }
         .compile

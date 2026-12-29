@@ -2,14 +2,19 @@ package calespiga.http
 
 import calespiga.HealthStatusManager
 import calespiga.config.HttpServerConfig
+import calespiga.model.Event
 import calespiga.model.FanSignal
 import calespiga.model.HeaterSignal
 import calespiga.model.OfflineOnlineSignal
 import calespiga.model.State
+import calespiga.model.StateRevision
 import calespiga.shared.ApiContracts
+import calespiga.shared.ApiRevision
+import calespiga.shared.BatteriesClosetSettings
 import calespiga.shared.ServerMessage
 import calespiga.shared.SystemStatus
 import cats.effect._
+import cats.effect.std.Queue
 import cats.syntax.all.*
 import fs2.Stream
 import fs2.concurrent.SignallingRef
@@ -47,7 +52,8 @@ object Endpoints {
       .out(stringBody)
 
   private def routes(
-      ref: SignallingRef[IO, Option[State]],
+      ref: SignallingRef[IO, Option[StateRevision]],
+      formSubmissionsQueue: Queue[IO, FormSubmission],
       healthStatusManager: HealthStatusManager,
       websocketDebouncePeriod: FiniteDuration,
       webSocketBuilder: WebSocketBuilder2[IO]
@@ -55,8 +61,8 @@ object Endpoints {
 
     val stateEndpointLogic = stateEndpoint.serverLogic { _ =>
       ref.get.map {
-        case Some(state) => Right(state)
-        case None        => Left("State not initialized")
+        case Some(stateRev) => Right(stateRev.state)
+        case None           => Left("State not initialized")
       }
     }
 
@@ -71,11 +77,86 @@ object Endpoints {
 
     val systemStatusEndpointLogic =
       ApiContracts.systemStatusEndpoint.serverLogicSuccess[IO] { _ =>
-        ref.get.map(_.fold(defaultSystemStatus)(systemStatus))
+        ref.get.map(_.map(_.state).fold(defaultSystemStatus)(systemStatus))
+      }
+
+    val responseNotInitialized = Left(("State not initialized"))
+    val batClosetSettings = (state: State, revision: StateRevision.Revision) =>
+      Right(
+        BatteriesClosetSettings(
+          ApiRevision(revision.startupId, revision.batteriesClosetRevision),
+          state.temperatures.goalBatteriesClosetTemperature,
+          FanModeAdapter.fanMode(state.fans.fanBatteriesLatestCommandReceived)
+        )
+      )
+
+    val batteriesClosetSettingsEndpointLogic =
+      ApiContracts.batteriesClosetSettingsEndpoint.serverLogic { _ =>
+        ref.get.map {
+          case None =>
+            responseNotInitialized
+          case Some(StateRevision(state, revision)) =>
+            batClosetSettings(state, revision)
+        }
+
+      }
+
+    val updateBatteriesClosetSettingsEndpointLogic =
+      ApiContracts.updateBatteriesClosetSettingsEndpoint.serverLogic {
+        request =>
+          ref.get.flatMap {
+            case None =>
+              IO.pure(responseNotInitialized)
+            case Some(StateRevision(state, revision)) =>
+              if (
+                request.revision.startedAt != revision.startupId ||
+                request.revision.sequence != revision.batteriesClosetRevision
+              ) {
+                // Initial check already failed, no need to put the submission in the queue
+                IO.pure(batClosetSettings(state, revision).swap)
+              } else {
+                // Initial check succeeded, put the submission in the queue and wait for validation via the deferred
+
+                for {
+                  deferred <- Deferred[IO, Boolean]
+                  event = Event.Temperature.BatteriesClosetSettingsChanged(
+                    request.goalBatteriesClosetTemperature,
+                    FanModeAdapter.fanModeToCommand(request.fanMode)
+                  )
+                  submission = FormSubmission(
+                    event,
+                    request.revision.startedAt,
+                    request.revision.sequence,
+                    deferred
+                  )
+                  _ <- formSubmissionsQueue.offer(submission)
+                  success <- deferred.get
+                  result <-
+                    if (success) {
+                      IO.pure(Right(()))
+                    } else {
+                      ref.get.map {
+                        case None =>
+                          responseNotInitialized
+                        case Some(StateRevision(state, revision)) =>
+                          batClosetSettings(state, revision).swap
+                      }
+                    }
+                } yield result
+
+              }
+
+          }
       }
 
     val httpRoutes = Http4sServerInterpreter[IO]().toRoutes(
-      List(stateEndpointLogic, healthEndpointLogic, systemStatusEndpointLogic)
+      List(
+        stateEndpointLogic,
+        healthEndpointLogic,
+        systemStatusEndpointLogic,
+        batteriesClosetSettingsEndpointLogic,
+        updateBatteriesClosetSettingsEndpointLogic
+      )
     )
 
     val webSocketRoutes = HttpRoutes.of[IO] { case GET -> Root / "ws" =>
@@ -107,24 +188,26 @@ object Endpoints {
   }
 
   private[http] def webSocketApp(
-      ref: SignallingRef[IO, Option[State]],
+      ref: SignallingRef[IO, Option[StateRevision]],
+      formEvents: Queue[IO, FormSubmission],
       healthStatusManager: HealthStatusManager,
       websocketDebouncePeriod: FiniteDuration
   ): WebSocketBuilder2[IO] => HttpApp[IO] =
     webSocketBuilder =>
       routes(
         ref,
+        formEvents,
         healthStatusManager,
         websocketDebouncePeriod,
         webSocketBuilder
       ).orNotFound
 
   private[http] def serverMessages(
-      ref: SignallingRef[IO, Option[State]],
+      ref: SignallingRef[IO, Option[StateRevision]],
       debouncePeriod: FiniteDuration
   ): Stream[IO, ServerMessage] = {
     val statuses = ref.discrete
-      .collect { case Some(state) => state }
+      .collect { case Some(stateRev) => stateRev.state }
       .map(systemStatus(_))
       .filterWithPrevious(_ != _) // only emit if changed
 
@@ -175,7 +258,8 @@ object Endpoints {
     )
 
   def apply(
-      ref: SignallingRef[IO, Option[State]],
+      ref: SignallingRef[IO, Option[StateRevision]],
+      formEventsQueue: Queue[IO, FormSubmission],
       healthStatusManager: HealthStatusManager,
       httpServerConfig: HttpServerConfig
   ): Resource[IO, Unit] =
@@ -183,12 +267,12 @@ object Endpoints {
       .withHttpWebSocketApp(
         webSocketApp(
           ref,
+          formEventsQueue,
           healthStatusManager,
           httpServerConfig.websocketDebouncePeriod
         )
       )
       .bindHttp(httpServerConfig.port, httpServerConfig.host)
       .resource
-      .map(_ => ())
-
+      .as(())
 }
