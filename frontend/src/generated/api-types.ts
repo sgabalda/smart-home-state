@@ -68,6 +68,13 @@ export interface components {
       /** Format: double */
       batterySoc: number;
     };
+    /** RangeDouble */
+    RangeDouble: {
+      /** Format: double */
+      start: number;
+      /** Format: double */
+      end: number;
+    };
     /** SystemStatus */
     SystemStatus: {
       energy: components["schemas"]["Energy"];
@@ -138,7 +145,7 @@ export interface operations {
           "application/json": components["schemas"]["BatteriesClosetSettings"];
         };
       };
-      default: {
+      503: {
         headers: {
           [name: string]: unknown;
         };
@@ -161,13 +168,11 @@ export interface operations {
       };
     };
     responses: {
-      200: {
+      204: {
         headers: {
           [name: string]: unknown;
         };
-        content: {
-          "application/json": components["schemas"]["BatteriesClosetSettings"];
-        };
+        content?: never;
       };
       /** @description Invalid value for: body */
       400: {
@@ -178,7 +183,23 @@ export interface operations {
           "text/plain": string;
         };
       };
-      default: {
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatteriesClosetSettings"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RangeDouble"];
+        };
+      };
+      503: {
         headers: {
           [name: string]: unknown;
         };

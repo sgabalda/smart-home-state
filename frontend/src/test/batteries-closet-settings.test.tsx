@@ -11,6 +11,11 @@ const settings = {
   fanMode: "automatic",
 };
 
+const range = {
+  start: 10,
+  end: 35,
+};
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -68,6 +73,29 @@ describe("batteries closet settings dialog", () => {
       "No s'ha pogut desar la configuració ara mateix. Torna-ho a provar d'aquí a uns moments.",
     );
     expect(temperature).toHaveValue(22);
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
+
+  it("keeps the edited settings when the service responds with 422", async () => {
+    const onOpenChange = vi.fn();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify(settings), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(range), { status: 422 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <BatteriesClosetSettingsDialog title="Batteries closet" open onOpenChange={onOpenChange} />,
+    );
+
+    const temperature = await screen.findByRole("spinbutton");
+    fireEvent.change(temperature, { target: { value: "44" } });
+    fireEvent.click(screen.getByRole("button", { name: "Desa" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "El valor ha d'estar en el rang 10 - 35",
+    );
+    expect(temperature).toHaveValue(44);
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
 

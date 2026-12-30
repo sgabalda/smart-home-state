@@ -36,6 +36,9 @@ const settingsSchema = z
   })
   .strict();
 
+type Range = components["schemas"]["RangeDouble"];
+const rangeSchema = z.object({ start: z.number(), end: z.number() }).strict();
+
 class SettingsRequestError extends Error {
   constructor(readonly status: number) {
     super(`Settings request failed with status ${status}`);
@@ -45,6 +48,12 @@ class SettingsRequestError extends Error {
 class SettingsConflictError extends Error {
   constructor(readonly settings: BatteriesClosetSettings) {
     super("Settings changed before they could be saved");
+  }
+}
+
+class SettingsRangeError extends Error {
+  constructor(readonly range: Range) {
+    super("Value set out of range");
   }
 }
 
@@ -63,6 +72,9 @@ async function saveSettings(settings: BatteriesClosetSettings): Promise<void> {
   if (response.status === 204) return;
   if (response.status === 409) {
     throw new SettingsConflictError(settingsSchema.parse(await response.json()));
+  }
+  if (response.status === 422) {
+    throw new SettingsRangeError(rangeSchema.parse(await response.json()));
   }
   throw new SettingsRequestError(response.status);
 }
@@ -122,6 +134,14 @@ export function BatteriesClosetSettingsDialog({
       } else if (cause instanceof SettingsRequestError && cause.status === 503) {
         setError(t("settingsTemporarilyUnavailable"));
         console.error("Batteries closet settings service is unavailable", cause);
+      } else if (cause instanceof SettingsRangeError) {
+        setError(
+          t("settingsValidationFailedRange", {
+            min: cause.range.start,
+            max: cause.range.end,
+          }),
+        );
+        console.error("Setting out of range", cause);
       } else {
         setError(t("settingsSaveFailed"));
         console.error("Failed to save batteries closet settings", cause);

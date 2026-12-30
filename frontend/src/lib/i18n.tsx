@@ -99,6 +99,7 @@ const english = {
   settingsChangedReloaded:
     "Settings changed elsewhere. The latest values are loaded; review and save again.",
   settingsReloadFailed: "Settings changed elsewhere, but the latest values could not be loaded.",
+  settingsValidationFailedRange: "The value has to be in the range {min} - {max}",
   batteryFanMode: "Battery fan mode",
   modeAutomatic: "Automatic",
   modeOn: "On",
@@ -270,6 +271,7 @@ const catalan: Record<MessageKey, string> = {
     "La configuració ha canviat. S'han carregat els valors més recents; revisa'ls i torna a desar.",
   settingsReloadFailed:
     "La configuració ha canviat, però no s'han pogut carregar els valors més recents.",
+  settingsValidationFailedRange: "El valor ha d'estar en el rang {min} - {max}",
   batteryFanMode: "Mode del ventilador de bateries",
   modeAutomatic: "Automàtic",
   modeOn: "Activat",
