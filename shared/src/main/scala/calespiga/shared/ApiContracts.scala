@@ -21,7 +21,7 @@ object ApiContracts {
     .in(jsonBody[BatteriesClosetSettings])
     .out(statusCode(StatusCode.NoContent))
     .errorOut(
-      oneOf[String | BatteriesClosetSettings](
+      oneOf[String | BatteriesClosetSettings | RangeDouble](
         oneOfVariant(
           statusCode(StatusCode.ServiceUnavailable)
             .and(stringBody)
@@ -29,6 +29,10 @@ object ApiContracts {
         oneOfVariant(
           statusCode(StatusCode.Conflict)
             .and(jsonBody[BatteriesClosetSettings])
+        ),
+        oneOfVariant(
+          statusCode(StatusCode.UnprocessableEntity)
+            .and(jsonBody[RangeDouble])
         )
       )
     )

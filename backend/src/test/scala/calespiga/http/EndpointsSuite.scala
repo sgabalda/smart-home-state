@@ -1,6 +1,9 @@
 package calespiga.http
 
 import calespiga.HealthStatusManager
+import calespiga.config.BatteriesClosetSettingsConfig
+import calespiga.config.HttpServerConfig
+import calespiga.config.UIFormsConfig
 import calespiga.http.FormSubmission
 import calespiga.model.Event
 import calespiga.model.FanSignal
@@ -25,6 +28,7 @@ import org.http4s.netty.server.NettyServerBuilder
 import scala.concurrent.duration.*
 
 final class EndpointsSuite extends CatsEffectSuite {
+
   private def httpRequest(
       port: Int,
       method: String,
@@ -63,6 +67,18 @@ final class EndpointsSuite extends CatsEffectSuite {
       connection.disconnect()
       (status, responseBody)
     }
+
+  val httpConfig = HttpServerConfig(
+    "127.0.0.1",
+    666,
+    0.seconds,
+    UIFormsConfig(
+      BatteriesClosetSettingsConfig(
+        10,
+        30
+      )
+    )
+  )
 
   val initialRevision = StateRevision.Revision("mockStartupId")
   val initialState = StateRevision(State(), initialRevision)
@@ -302,7 +318,12 @@ final class EndpointsSuite extends CatsEffectSuite {
         NettyServerBuilder[IO]
           .withHttpWebSocketApp(
             Endpoints
-              .webSocketApp(ref, formEvents, healthStatusManager, 0.seconds)
+              .webSocketApp(
+                ref,
+                formEvents,
+                healthStatusManager,
+                httpConfig
+              )
           )
           .bindAny("127.0.0.1")
           .resource
@@ -367,7 +388,7 @@ final class EndpointsSuite extends CatsEffectSuite {
               stateRef,
               formEvents,
               healthStatusManager,
-              0.seconds
+              httpConfig
             )
           )
           .bindAny("127.0.0.1")
@@ -400,7 +421,7 @@ final class EndpointsSuite extends CatsEffectSuite {
               stateRef,
               formEvents,
               healthStatusManager,
-              0.seconds
+              httpConfig
             )
           )
           .bindAny("127.0.0.1")
@@ -444,7 +465,7 @@ final class EndpointsSuite extends CatsEffectSuite {
               stateRef,
               formEvents,
               healthStatusManager,
-              0.seconds
+              httpConfig
             )
           )
           .bindAny("127.0.0.1")
@@ -486,6 +507,123 @@ final class EndpointsSuite extends CatsEffectSuite {
     }
   }
 
+  test(
+    "returns 422 with the configured interval for out-of-range goal temperatures"
+  ) {
+    val initial = BatteriesClosetSettings(
+      ApiRevision(
+        initialState.revision.startupId,
+        initialState.revision.batteriesClosetRevision
+      ),
+      9.9,
+      FanMode.Automatic
+    )
+    val tooHigh = BatteriesClosetSettings(
+      initial.revision,
+      30.1,
+      FanMode.Automatic
+    )
+    val minimum = BatteriesClosetSettings(
+      initial.revision,
+      10.0,
+      FanMode.Off
+    )
+    val maximum = BatteriesClosetSettings(
+      initial.revision,
+      30.0,
+      FanMode.Off
+    )
+    val program = for {
+      stateRef <- SignallingRef[IO].of[Option[StateRevision]](
+        Some(initialState)
+      )
+      formEvents <- Queue.unbounded[IO, FormSubmission]
+      result <- HealthStatusManager().use { healthStatusManager =>
+        NettyServerBuilder[IO]
+          .withHttpWebSocketApp(
+            Endpoints.webSocketApp(
+              stateRef,
+              formEvents,
+              healthStatusManager,
+              httpConfig
+            )
+          )
+          .bindAny("127.0.0.1")
+          .resource
+          .use { server =>
+            for {
+              lowResponse <- httpRequest(
+                server.address.getPort,
+                "PUT",
+                Some(initial.asJson.noSpaces)
+              )
+              highResponse <- httpRequest(
+                server.address.getPort,
+                "PUT",
+                Some(tooHigh.asJson.noSpaces)
+              )
+              minimumResponseFiber <- httpRequest(
+                server.address.getPort,
+                "PUT",
+                Some(minimum.asJson.noSpaces)
+              ).start
+              minimumEvent <- formEvents.take
+              _ <- minimumEvent.success.complete(true)
+              minimumResponse <- minimumResponseFiber.joinWithNever
+              maximumResponseFiber <- httpRequest(
+                server.address.getPort,
+                "PUT",
+                Some(maximum.asJson.noSpaces)
+              ).start
+              maximumEvent <- formEvents.take
+              _ <- maximumEvent.success.complete(true)
+              maximumResponse <- maximumResponseFiber.joinWithNever
+              queuedEvent <- formEvents.tryTake
+            } yield (
+              lowResponse,
+              highResponse,
+              minimumResponse,
+              minimumEvent,
+              maximumResponse,
+              maximumEvent,
+              queuedEvent
+            )
+          }
+      }
+    } yield result
+
+    program.map {
+      case (
+            lowResponse,
+            highResponse,
+            minimumResponse,
+            minimumEvent,
+            maximumResponse,
+            maximumEvent,
+            queuedEvent
+          ) =>
+        assertEquals(lowResponse, (422, "{\"start\":10.0,\"end\":30.0}"))
+        assertEquals(highResponse, (422, "{\"start\":10.0,\"end\":30.0}"))
+        assertEquals(minimumResponse._1, 204)
+        assertEquals(
+          minimumEvent.data,
+          Event.Temperature.BatteriesClosetSettingsChanged(
+            10.0,
+            FanSignal.TurnOff
+          )
+        )
+        assertEquals(maximumResponse._1, 204)
+        assertEquals(
+          maximumEvent.data,
+          Event.Temperature.BatteriesClosetSettingsChanged(
+            30.0,
+            FanSignal.TurnOff
+          )
+        )
+        assertEquals(queuedEvent, None)
+    }
+  }
+
   test("returns 409 on PUT directly if sequences not match with ref revision") {
     val initial = BatteriesClosetSettings(
       ApiRevision(
@@ -513,7 +651,7 @@ final class EndpointsSuite extends CatsEffectSuite {
               stateRef,
               formEvents,
               healthStatusManager,
-              0.seconds
+              httpConfig
             )
           )
           .bindAny("127.0.0.1")
@@ -574,7 +712,7 @@ final class EndpointsSuite extends CatsEffectSuite {
               stateRef,
               formEvents,
               healthStatusManager,
-              0.seconds
+              httpConfig
             )
           )
           .bindAny("127.0.0.1")
@@ -641,7 +779,7 @@ final class EndpointsSuite extends CatsEffectSuite {
               stateRef,
               formEvents,
               healthStatusManager,
-              0.seconds
+              httpConfig
             )
           )
           .bindAny("127.0.0.1")

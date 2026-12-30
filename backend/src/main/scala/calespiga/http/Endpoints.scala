@@ -11,6 +11,7 @@ import calespiga.model.StateRevision
 import calespiga.shared.ApiContracts
 import calespiga.shared.ApiRevision
 import calespiga.shared.BatteriesClosetSettings
+import calespiga.shared.RangeDouble
 import calespiga.shared.ServerMessage
 import calespiga.shared.SystemStatus
 import cats.effect._
@@ -55,7 +56,7 @@ object Endpoints {
       ref: SignallingRef[IO, Option[StateRevision]],
       formSubmissionsQueue: Queue[IO, FormSubmission],
       healthStatusManager: HealthStatusManager,
-      websocketDebouncePeriod: FiniteDuration,
+      httpConfig: HttpServerConfig,
       webSocketBuilder: WebSocketBuilder2[IO]
   ): HttpRoutes[IO] = {
 
@@ -89,6 +90,13 @@ object Endpoints {
           FanModeAdapter.fanMode(state.fans.fanBatteriesLatestCommandReceived)
         )
       )
+    val batteriesClosetRange = RangeDouble(
+      httpConfig.uiFormsConfig.batteriesClosetSettingsConfig.goalTemperatureMinimum,
+      httpConfig.uiFormsConfig.batteriesClosetSettingsConfig.goalTemperatureMaximum
+    ).fold(
+      e => throw e,
+      r => r
+    ) // deliverately fail at startup if the range is not well configured
 
     val batteriesClosetSettingsEndpointLogic =
       ApiContracts.batteriesClosetSettingsEndpoint.serverLogic { _ =>
@@ -108,7 +116,17 @@ object Endpoints {
             case None =>
               IO.pure(responseNotInitialized)
             case Some(StateRevision(state, revision)) =>
-              if (
+              val goalTemperature = request.goalBatteriesClosetTemperature
+              val isGoalTemperatureOutOfRange =
+                !batteriesClosetRange.isWithinInclusive(goalTemperature)
+
+              if (isGoalTemperatureOutOfRange) {
+                IO.pure(
+                  Left(
+                    (batteriesClosetRange)
+                  )
+                )
+              } else if (
                 request.revision.startedAt != revision.startupId ||
                 request.revision.sequence != revision.batteriesClosetRevision
               ) {
@@ -161,7 +179,7 @@ object Endpoints {
 
     val webSocketRoutes = HttpRoutes.of[IO] { case GET -> Root / "ws" =>
       val send =
-        serverMessages(ref, websocketDebouncePeriod).map(message =>
+        serverMessages(ref, httpConfig.websocketDebouncePeriod).map(message =>
           WebSocketFrame.Text(message.asJson.noSpaces)
         )
       val receive: fs2.Pipe[IO, WebSocketFrame, Unit] = _.evalMap {
@@ -191,14 +209,14 @@ object Endpoints {
       ref: SignallingRef[IO, Option[StateRevision]],
       formEvents: Queue[IO, FormSubmission],
       healthStatusManager: HealthStatusManager,
-      websocketDebouncePeriod: FiniteDuration
+      httpConfig: HttpServerConfig
   ): WebSocketBuilder2[IO] => HttpApp[IO] =
     webSocketBuilder =>
       routes(
         ref,
         formEvents,
         healthStatusManager,
-        websocketDebouncePeriod,
+        httpConfig,
         webSocketBuilder
       ).orNotFound
 
@@ -269,7 +287,7 @@ object Endpoints {
           ref,
           formEventsQueue,
           healthStatusManager,
-          httpServerConfig.websocketDebouncePeriod
+          httpServerConfig
         )
       )
       .bindHttp(httpServerConfig.port, httpServerConfig.host)
