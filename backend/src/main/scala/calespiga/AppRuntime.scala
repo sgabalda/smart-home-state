@@ -19,7 +19,12 @@ object AppRuntime {
         .eval(resources.statePersistence.loadState.flatMap {
           case Left(value) =>
             resources.errorManager.manageError(value) *>
-              StateRevision.default
+              StateRevision.default.flatMap(fallbackStateRev =>
+                resources.consolidatedState
+                  .set(Some(fallbackStateRev))
+                  .as(fallbackStateRev)
+              )
+
           case Right(value) =>
             StateRevision
               .initial(value)
@@ -53,7 +58,6 @@ object AppRuntime {
                       logger.info(
                         "Revision checking succeeded, applying event and updating revision"
                       ) *>
-                        revMetadata.signalConfirmation.complete(true) *>
                         resources.processor.process(current.state, event).map {
                           case (nextState, actions) =>
                             (
@@ -64,7 +68,7 @@ object AppRuntime {
                                 .setTo(nextRev),
                               actions
                             )
-                        }
+                        } <* revMetadata.signalConfirmation.complete(true)
                   })
               }
 
