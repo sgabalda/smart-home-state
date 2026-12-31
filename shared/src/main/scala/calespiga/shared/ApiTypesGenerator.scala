@@ -17,7 +17,11 @@ object ApiTypesGenerator {
     val output = Paths.get(args(0))
     val document = OpenAPIDocsInterpreter()
       .toOpenAPI(
-        List(ApiContracts.systemStatusEndpoint),
+        List(
+          ApiContracts.systemStatusEndpoint,
+          ApiContracts.batteriesClosetSettingsEndpoint,
+          ApiContracts.updateBatteriesClosetSettingsEndpoint
+        ),
         "Smart Home State API",
         "1.0"
       )

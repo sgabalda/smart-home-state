@@ -4,11 +4,13 @@ import calespiga.mqtt.annotations.InputEventMqtt
 import calespiga.mqtt.annotations.InputTopicMapper
 import calespiga.openhab.annotations.InputEventOHItem
 import calespiga.openhab.annotations.InputOHItemsMapper
+import cats.effect._
 import java.time.Instant
 
 case class Event(
     timestamp: Instant,
-    data: Event.EventData
+    data: Event.EventData,
+    revisionMetadata: Option[Event.RevisionMetadata] = None
 )
 
 object Event {
@@ -19,7 +21,26 @@ object Event {
       : List[(String, String => EventData)] =
     InputOHItemsMapper.generateItemsMap()
 
+    /** If the event is to be checked for sequential application, this metadata
+      * is to be used.
+      *
+      * @param checkWithRevision
+      *   given a current revision, function that returns none if the event can
+      *   not be applied, or the next revision if it can
+      * @param signalConfirmation
+      *   once decided if it can be applied, the provided deferred will be
+      *   resolved with whether it was applied or not
+      */
+  case class RevisionMetadata(
+      checkWithRevision: StateRevision.Revision => Option[
+        StateRevision.Revision
+      ],
+      signalConfirmation: Deferred[IO, Boolean]
+  )
+
   sealed trait EventData
+
+  sealed trait FormData extends EventData
 
   /** Use this only for internal events that are not triggered by external
     * inputs, but are needed for feedback loops or to trigger actions based on
@@ -62,6 +83,11 @@ object Event {
     case class GoalTemperatureChanged(
         celsius: Double
     ) extends TemperatureData
+
+    case class BatteriesClosetSettingsChanged(
+        goalTemperature: Double,
+        fanMode: FanSignal.UserCommand
+    ) extends FormData
 
     object Fans {
       sealed trait FanData extends TemperatureData

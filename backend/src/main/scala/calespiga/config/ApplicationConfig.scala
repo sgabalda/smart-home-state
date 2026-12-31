@@ -20,7 +20,17 @@ final case class SystemConfig(
 final case class HttpServerConfig(
     host: String,
     port: Int,
-    websocketDebouncePeriod: FiniteDuration
+    websocketDebouncePeriod: FiniteDuration,
+    uiFormsConfig: UIFormsConfig
+) derives ConfigReader
+
+final case class UIFormsConfig(
+    batteriesClosetSettingsConfig: BatteriesClosetSettingsConfig
+)
+
+final case class BatteriesClosetSettingsConfig(
+    goalTemperatureMinimum: Int,
+    goalTemperatureMaximum: Int
 ) derives ConfigReader
 
 final case class MqttConfig(

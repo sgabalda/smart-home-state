@@ -54,7 +54,7 @@ private object TemperaturesUpdater {
           Set(
             Action.SetUIItemValue(
               config.externalTemperatureItem,
-              state.temperatures.goalTemperature.toString
+              state.temperatures.goalBatteriesClosetTemperature.toString
             )
           )
         )
@@ -94,8 +94,22 @@ private object TemperaturesUpdater {
         )
       case GoalTemperatureChanged(celsius) =>
         (
-          state.modify(_.temperatures.goalTemperature).setTo(celsius),
+          state
+            .modify(_.temperatures.goalBatteriesClosetTemperature)
+            .setTo(celsius),
           Set.empty
+        )
+      case BatteriesClosetSettingsChanged(goalTemperature, _) =>
+        (
+          state
+            .modify(_.temperatures.goalBatteriesClosetTemperature)
+            .setTo(goalTemperature),
+          Set(
+            Action.SetUIItemValue(
+              config.goalTemperatureItem,
+              goalTemperature.toString
+            )
+          )
         )
       case _ =>
         (state, Set.empty)

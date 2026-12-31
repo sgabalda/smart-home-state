@@ -93,9 +93,38 @@ object State {
       externalTemperature: Option[Double] = None,
       batteriesClosetTemperature: Option[Double] = None,
       electronicsTemperature: Option[Double] = None,
-      goalTemperature: Double = 20.0,
+      goalBatteriesClosetTemperature: Double = 20.0,
       online: Option[OfflineOnlineSignal] = None
   )
+  object Temperatures {
+    given Decoder[Temperatures] = Decoder.instance { cursor =>
+      val defaults = Temperatures()
+      for {
+        externalTemperature <- cursor.getOrElse[Option[Double]](
+          "externalTemperature"
+        )(defaults.externalTemperature)
+        batteriesClosetTemperature <- cursor.getOrElse[Option[Double]](
+          "batteriesClosetTemperature"
+        )(defaults.batteriesClosetTemperature)
+        electronicsTemperature <- cursor.getOrElse[Option[Double]](
+          "electronicsTemperature"
+        )(defaults.electronicsTemperature)
+        goalTemperature = cursor
+          .get[Double]("goalBatteriesClosetTemperature")
+          .orElse(cursor.get[Double]("goalTemperature"))
+          .getOrElse(defaults.goalBatteriesClosetTemperature)
+        online <- cursor.getOrElse[Option[OfflineOnlineSignal]]("online")(
+          defaults.online
+        )
+      } yield Temperatures(
+        externalTemperature,
+        batteriesClosetTemperature,
+        electronicsTemperature,
+        goalTemperature,
+        online
+      )
+    }
+  }
   case class Fans(
       fanBatteriesLatestCommandReceived: FanSignal.UserCommand =
         FanSignal.SetAutomatic,

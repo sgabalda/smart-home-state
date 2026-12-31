@@ -20,10 +20,39 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/forms/batteries-closet": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["getApiFormsBatteries-closet"];
+    put: operations["putApiFormsBatteries-closet"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** ApiRevision */
+    ApiRevision: {
+      startedAt: string;
+      /** Format: int64 */
+      sequence: number;
+    };
+    /** BatteriesClosetSettings */
+    BatteriesClosetSettings: {
+      revision: components["schemas"]["ApiRevision"];
+      /** Format: double */
+      goalBatteriesClosetTemperature: number;
+      fanMode: string;
+    };
     /** Energy */
     Energy: {
       /** Format: double */
@@ -38,6 +67,13 @@ export interface components {
       batteryWatts: number;
       /** Format: double */
       batterySoc: number;
+    };
+    /** RangeDouble */
+    RangeDouble: {
+      /** Format: double */
+      start: number;
+      /** Format: double */
+      end: number;
     };
     /** SystemStatus */
     SystemStatus: {
@@ -92,8 +128,90 @@ export interface operations {
       };
     };
   };
+  "getApiFormsBatteries-closet": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatteriesClosetSettings"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/plain": string;
+        };
+      };
+    };
+  };
+  "putApiFormsBatteries-closet": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BatteriesClosetSettings"];
+      };
+    };
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Invalid value for: body */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/plain": string;
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatteriesClosetSettings"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RangeDouble"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/plain": string;
+        };
+      };
+    };
+  };
 }
 
+export type BatteriesClosetFanMode = "off" | "on" | "automatic";
 export type SystemStatus = components["schemas"]["SystemStatus"];
 export type ServerMessage =
   { type: "snapshot"; data: SystemStatus } | { type: "update"; data: SystemStatus };

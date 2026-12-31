@@ -5,9 +5,11 @@ import calespiga.executor.DirectExecutor
 import calespiga.executor.Executor
 import calespiga.executor.ScheduledExecutor
 import calespiga.http.Endpoints
+import calespiga.http.FormSubmission
+import calespiga.http.FormSubmissionsEventAdapter
 import calespiga.model.Event
 import calespiga.model.Event.FeedbackEventData
-import calespiga.model.State
+import calespiga.model.StateRevision
 import calespiga.mqtt.ActionToMqttProducer
 import calespiga.mqtt.InputTopicsManager
 import calespiga.mqtt.MqttToEventInputProcessor
@@ -34,7 +36,8 @@ final case class AppResources(
     statePersistence: StatePersistence,
     inputStream: Stream[IO, Event],
     processor: StateProcessor,
-    executor: Executor
+    executor: Executor,
+    consolidatedState: SignallingRef[IO, Option[StateRevision]]
 )
 
 object AppResources {
@@ -114,11 +117,12 @@ object AppResources {
       errorManager <- ErrorManager()
       scheduledExecutor <- ScheduledExecutor(directExecutor, errorManager)
       executor = Executor(directExecutor, scheduledExecutor)
-      stateRef <- SignallingRef[IO].of[Option[State]](None).toResource
+      stateRevRef <- SignallingRef[IO]
+        .of[Option[StateRevision]](None)
+        .toResource
       statePersistence <- externalInterfaces.statePersistence(
         appConfig.statePersistenceConfig,
         errorManager,
-        stateRef,
         healthStatusManager.componentHealthManager(
           HealthStatusManager.Component.StatePersistence
         )
@@ -128,7 +132,13 @@ object AppResources {
         appConfig.processor,
         zoneId
       )
-      _ <- Endpoints(stateRef, healthStatusManager, appConfig.httpServerConfig)
+      formSubmissionsQueue <- Queue.unbounded[IO, FormSubmission].toResource
+      _ <- Endpoints(
+        stateRevRef,
+        formSubmissionsQueue,
+        healthStatusManager,
+        appConfig.httpServerConfig
+      )
       tariffSource = GridTariffSource(zoneId)
       inputStream = buildInputStream(
         mqttInputProcessor,
@@ -136,6 +146,7 @@ object AppResources {
         tariffSource,
         victronManager,
         feedbackQueue,
+        formSubmissionsQueue,
         errorManager
       )
       _ <- Resource.eval(
@@ -146,7 +157,8 @@ object AppResources {
       statePersistence,
       inputStream,
       processor,
-      executor
+      executor,
+      stateRevRef
     )
 
   private def buildInputStream(
@@ -155,6 +167,7 @@ object AppResources {
       gridTariffSource: GridTariffSource,
       victronManager: VictronManager,
       feedbackQueue: Queue[IO, FeedbackEventData],
+      formEventQueue: Queue[IO, FormSubmission],
       errorManager: ErrorManager
   ): Stream[IO, Event] = {
 
@@ -178,6 +191,13 @@ object AppResources {
         case Right(value) =>
           IO.realTimeInstant.map(instant => Some(Event(instant, value)))
       }
+      .merge(
+        Stream
+          .fromQueueUnterminated(formEventQueue)
+          .evalMap(subm =>
+            IO.realTimeInstant.map(FormSubmissionsEventAdapter(subm, _))
+          )
+      )
 
   }
 

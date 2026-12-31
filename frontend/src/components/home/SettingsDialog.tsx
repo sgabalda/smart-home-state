@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { BatteriesClosetSettingsDialog } from "@/components/home/BatteriesClosetSettingsDialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,6 +26,23 @@ import { useI18n } from "@/lib/i18n";
 const store: Record<string, SettingField[]> = {};
 
 export function SettingsDialog({
+  id,
+  title,
+  open,
+  onOpenChange,
+}: {
+  id: string | null;
+  title: string;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
+  if (id === "batteries-closet")
+    return <BatteriesClosetSettingsDialog title={title} open={open} onOpenChange={onOpenChange} />;
+
+  return <LocalSettingsDialog id={id} title={title} open={open} onOpenChange={onOpenChange} />;
+}
+
+function LocalSettingsDialog({
   id,
   title,
   open,
